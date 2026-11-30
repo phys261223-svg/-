@@ -37,10 +37,40 @@
       cursor: pointer;
     }
 
+    /* ---- 🛡️ 실드 / 아이템 ---- */
+    #shieldFlash { position: fixed; inset: 0; z-index: 16; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(103,232,249,0) 38%, rgba(103,232,249,.5) 100%);
+      box-shadow: inset 0 0 90px 12px rgba(186,230,253,.85); }
+    #shieldFlash.on { animation: shieldFlashA .6s ease-out; }
+    @keyframes shieldFlashA { 0% { opacity: 1; } 100% { opacity: 0; } }
+    #itemBadge { position: fixed; left: 50%; top: 104px; transform: translateX(-50%); z-index: 20; pointer-events: none; display: flex; gap: 6px; }
+    #itemBadge.hidden { display: none; }
+    #itemBadge span { font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; backdrop-filter: blur(6px); }
+    .shop-tab-scroll { overflow-x: auto; scrollbar-width: none; }
+    .shop-tab-scroll::-webkit-scrollbar { display: none; }
+
     #bgLayer {
       position: fixed; inset: 0; z-index: -1; pointer-events: none;
       background: radial-gradient(circle at 50% 50%, #1b2a4a 0px, #090d16 calc(max(100vw, 100vh) * 0.48), #04060b calc(max(100vw, 100vh) * 0.8));
     }
+
+    /* ---- 🔥 피버 연출 ---- */
+    #feverBg, #feverGlow { position: fixed; inset: 0; pointer-events: none; opacity: 0; will-change: opacity; }
+    #feverBg { z-index: -1; }
+    #feverGlow { z-index: 15; }
+    body.fever1 #feverBg { background: radial-gradient(circle at 50% 50%, rgba(251,146,60,.34) 0px, rgba(220,38,38,.2) 34%, rgba(0,0,0,0) 72%); }
+    body.fever2 #feverBg { background: radial-gradient(circle at 50% 50%, rgba(236,72,153,.46) 0px, rgba(99,102,241,.28) 38%, rgba(0,0,0,0) 74%); animation: feverHue 4s linear infinite; }
+    body.fever1 #feverGlow { box-shadow: inset 0 0 90px 8px rgba(251,146,60,.6), inset 0 0 24px 2px rgba(253,224,71,.7); }
+    body.fever2 #feverGlow { box-shadow: inset 0 0 120px 16px rgba(236,72,153,.65), inset 0 0 30px 3px rgba(255,255,255,.6); animation: feverHue 3s linear infinite; }
+    @keyframes feverHue { to { filter: hue-rotate(360deg); } }
+    @keyframes feverPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+    #feverBadge.hidden { display: none; }
+    #feverBadge { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 20; pointer-events: none; text-align: center; }
+    #feverLabel { font-weight: 900; font-size: 22px; letter-spacing: .02em; display: none; animation: feverPulse .55s ease-in-out infinite; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 10px rgba(251,146,60,.9)); }
+    #feverLabel.lv1 { display: inline-block; background-image: linear-gradient(90deg, #fde047, #fb923c, #ef4444); }
+    #feverLabel.lv2 { display: inline-block; font-size: 26px; background-image: linear-gradient(90deg, #f472b6, #fde047, #34d399, #38bdf8, #a78bfa, #f472b6); background-size: 200% 100%; animation: feverPulse .45s ease-in-out infinite, feverSlide 1.4s linear infinite; filter: drop-shadow(0 0 12px rgba(244,114,182,.9)); }
+    @keyframes feverSlide { to { background-position: 200% 0; } }
+    #feverComboEl { margin-top: 2px; font-weight: 900; font-size: 12px; color: rgba(226,232,240,.85); text-shadow: 0 1px 4px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }
 
     .glass-panel {
       background: rgba(12, 17, 32, 0.94);
@@ -171,7 +201,12 @@
 
   <!-- 메인 게임 캔버스 -->
   <div id="bgLayer"></div>
+  <div id="shieldFlash"></div>
+  <div id="itemBadge" class="hidden"></div>
+  <div id="feverBg"></div>
   <canvas id="gameCanvas"></canvas>
+  <div id="feverGlow"></div>
+  <div id="feverBadge" class="hidden"><div id="feverLabel"></div><div id="feverComboEl">COMBO 0</div></div>
 
   <!-- 상단 HUD 영역 -->
   <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none p-3 sm:p-4">
@@ -288,7 +323,7 @@
 
       <!-- 시작 화면: 특수 타일 및 단계 안내 -->
       <div id="startGuide" class="space-y-3 mb-6 text-left">
-        <div id="modeSelect" class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div id="modeSelect" class="grid grid-cols-2 gap-2 text-center text-xs">
           <button id="modeEndless" type="button" class="btn-interactive rounded-2xl p-2.5 border border-slate-700/70 bg-slate-900/80 text-slate-200">
             <div class="font-black text-sm">♾️ 무한 모드</div><div class="text-[11px] text-slate-400 mt-0.5">연습 · 자동 연주 가능</div>
           </button>
@@ -297,6 +332,9 @@
           </button>
           <button id="modeAccuracy" type="button" class="btn-interactive rounded-2xl p-2.5 border border-slate-700/70 bg-slate-900/80 text-slate-200">
             <div class="font-black text-sm">🎯 정확도전</div><div class="text-[11px] text-slate-400 mt-0.5">100타일 · 로그인</div>
+          </button>
+          <button id="modeDaily" type="button" class="btn-interactive rounded-2xl p-2.5 border border-slate-700/70 bg-slate-900/80 text-slate-200">
+            <div class="font-black text-sm">📅 일일 챌린지</div><div id="dailyDateLabel" class="text-[11px] text-slate-400 mt-0.5">오늘의 맵</div>
           </button>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center text-xs">
@@ -377,6 +415,18 @@
         <div id="skinPickerRow" class="flex gap-2 overflow-x-auto pb-1"></div>
       </div>
 
+      <!-- 소모성 아이템 (무한 모드 전용) -->
+      <div id="itemPicker" class="mb-4 text-left">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-bold text-slate-300">🎒 아이템 <span id="itemModeNote" class="text-[10px] text-slate-500 font-semibold ml-1"></span></span>
+          <button id="itemShopLink" type="button" class="text-[11px] font-bold text-yellow-300 hover:text-yellow-200">🛒 구매하기 ›</button>
+        </div>
+        <div id="itemPickerRow" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <!-- 코인 부활 버튼 (게임 오버 화면, 한 판 1회) -->
+      <button id="btnRevive" type="button" class="hidden btn-interactive w-full py-3 px-6 rounded-2xl font-black text-sm text-white bg-gradient-to-r from-pink-500 to-rose-500 border border-pink-300/40 shadow-lg shadow-pink-500/20 mb-2.5 disabled:opacity-40 disabled:cursor-not-allowed">💖 부활하기 (3,000 코인)</button>
+
       <!-- 시작 / 재도전 버튼 -->
       <button id="btnStartRetry" type="button" class="btn-interactive w-full py-3.5 px-6 rounded-2xl font-black text-base text-white bg-gradient-to-r from-[#ff5e3a] via-amber-500 to-[#38bdf8] shadow-lg shadow-orange-500/20">
         무한 모드 시작 (Space)
@@ -395,9 +445,10 @@
         <h2 id="rankTitle" class="text-lg font-black text-white">🏆 점수전 TOP 30</h2>
         <button id="rankClose" type="button" class="btn-interactive px-3 py-1.5 rounded-xl text-sm font-bold text-slate-300 bg-slate-800/80 border border-slate-600/60">닫기</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 mb-3">
+      <div class="grid grid-cols-3 gap-2 mb-3">
         <button id="rankTabScore" type="button" class="btn-interactive py-1.5 rounded-xl text-sm font-bold border">🏆 점수전</button>
         <button id="rankTabAcc" type="button" class="btn-interactive py-1.5 rounded-xl text-sm font-bold border">🎯 정확도전</button>
+        <button id="rankTabDaily" type="button" class="btn-interactive py-1.5 rounded-xl text-sm font-bold border">📅 일일</button>
       </div>
       <div id="rankMe" class="hidden mb-3 py-1.5 px-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-xs font-bold text-emerald-300"></div>
       <div id="rankList" class="max-h-[55vh] overflow-y-auto space-y-1.5 pr-1 text-sm"></div>
@@ -872,11 +923,15 @@ window.OD_FIREBASE_CONFIG = {
       }
 
       // 타일 착지 멜로디 차임 + BPM 동기화 킥/하이햇 펄스 + 특수 타일 효과음
-      playTileHit(judgment, tileType, stepNumber) {
+      playTileHit(judgment, tileType, stepNumber, forcePack) {
         if (this.muted) return;
         this.unlock();
         const now = this.ctx.currentTime;
+        const pack = forcePack !== undefined ? forcePack : soundPackKey;
+        const packed = !!pack;
+        if (packed) this.playPackNote(pack, judgment, stepNumber, now);
 
+        if (!packed) {
         // 1) 펜타토닉 멜로디 노트
         const melodyScale = [
           261.63, 311.13, 349.23, 392.00, 466.16,
@@ -926,6 +981,8 @@ window.OD_FIREBASE_CONFIG = {
           hat.stop(now + 0.07);
         }
 
+        }
+
         // 3) 특수 타일 효과음
         if (tileType === "reverse") {
           const rev = this.ctx.createOscillator();
@@ -965,6 +1022,162 @@ window.OD_FIREBASE_CONFIG = {
           slw.start(now);
           slw.stop(now + 0.25);
         }
+      }
+
+      // ---- 타격음 팩 (외부 파일 없이 전부 Web Audio로 합성) ----
+      _reverb() {
+        if (this._rev) return this._rev;
+        const len = Math.floor(this.ctx.sampleRate * 0.75);
+        const buf = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+          const d = buf.getChannelData(c);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4);
+        }
+        const conv = this.ctx.createConvolver();
+        conv.buffer = buf;
+        const wet = this.ctx.createGain();
+        wet.gain.value = 0.6;
+        conv.connect(wet);
+        wet.connect(this.master);
+        return (this._rev = conv);
+      }
+
+      _clickBuf() {
+        if (this._cb) return this._cb;
+        const len = Math.floor(this.ctx.sampleRate * 0.03);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+        return (this._cb = buf);
+      }
+
+      playPackNote(pack, judgment, step, now) {
+        const ctx = this.ctx;
+        const good = judgment === "perfect" || judgment === "exact";
+        const scale = [261.63, 311.13, 349.23, 392.00, 466.16, 523.25, 622.25, 698.46, 783.99, 932.33, 1046.50];
+        const f = scale[this.scaleIndex % scale.length];
+        this.scaleIndex++;
+
+        if (pack === "chip") {
+          // 8비트 칩튠: 스퀘어파가 두 번 점프하는 코인음 + 짧은 베이스 펄스
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = "square";
+          o.frequency.setValueAtTime(f, now);
+          o.frequency.setValueAtTime(f * 1.5, now + 0.045);
+          if (good) o.frequency.setValueAtTime(f * 2, now + 0.09);
+          const vol = good ? 0.16 : 0.1, hold = now + (good ? 0.09 : 0.045);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vol, now + 0.004);
+          g.gain.setValueAtTime(vol, hold);
+          g.gain.exponentialRampToValueAtTime(0.001, now + (good ? 0.2 : 0.13));
+          o.connect(g); g.connect(this.master);
+          o.start(now); o.stop(now + 0.22);
+          if (step % 2 === 0) {
+            const b = ctx.createOscillator(), bg = ctx.createGain();
+            b.type = "square";
+            b.frequency.setValueAtTime(130, now);
+            b.frequency.exponentialRampToValueAtTime(55, now + 0.07);
+            bg.gain.setValueAtTime(0.13, now);
+            bg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            b.connect(bg); bg.connect(this.master);
+            b.start(now); b.stop(now + 0.09);
+          }
+        } else if (pack === "kalimba") {
+          // 칼림바/오르골: 부드러운 사인파 + 짧은 잔향
+          const base = f * 2, vol = good ? 0.3 : 0.2;
+          const dry = ctx.createGain();
+          dry.connect(this.master);
+          const send = ctx.createGain();
+          send.gain.value = 0.55;
+          send.connect(this._reverb());
+          const partial = (mult, v, dur) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = "sine";
+            o.frequency.setValueAtTime(base * mult, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(v, now + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            o.connect(g); g.connect(dry); g.connect(send);
+            o.start(now); o.stop(now + dur + 0.02);
+          };
+          partial(1, vol, 0.75);
+          partial(2, vol * 0.28, 0.32);
+          partial(5.4, vol * 0.1, 0.07);   // 쇠막대 튕기는 '띠링' 느낌
+        } else if (pack === "wood") {
+          // 목탁: 짧은 '톡' + 살짝 튀는 '통'
+          const vol = good ? 0.5 : 0.36;
+          const fq = [420, 465, 400, 505][step % 4];
+          const knock = (t, v, fr) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = "sine";
+            o.frequency.setValueAtTime(fr * 1.6, t);
+            o.frequency.exponentialRampToValueAtTime(fr, t + 0.02);
+            g.gain.setValueAtTime(v, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+            o.connect(g); g.connect(this.master);
+            o.start(t); o.stop(t + 0.13);
+            const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+            o2.type = "triangle";
+            o2.frequency.setValueAtTime(fr * 2.4, t);
+            g2.gain.setValueAtTime(v * 0.3, t);
+            g2.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+            o2.connect(g2); g2.connect(this.master);
+            o2.start(t); o2.stop(t + 0.06);
+            const n = ctx.createBufferSource();
+            n.buffer = this._clickBuf();
+            const bp = ctx.createBiquadFilter();
+            bp.type = "bandpass"; bp.frequency.value = 2400; bp.Q.value = 1.2;
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(v * 0.55, t);
+            ng.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+            n.connect(bp); bp.connect(ng); ng.connect(this.master);
+            n.start(t);
+          };
+          knock(now, vol, fq);
+          knock(now + 0.065, vol * 0.38, fq * 0.9);
+        }
+      }
+
+      // 상점 미리 듣기: 구매 전에도 소리를 확인할 수 있게 짧은 멜로디를 재생
+      previewPack(pack) {
+        this.unlock();
+        const saved = this.scaleIndex;
+        const seq = [0, 2, 4, 3, 5, 4];
+        seq.forEach((n, i) => {
+          setTimeout(() => {
+            this.unlock();
+            this.scaleIndex = n;
+            this.playTileHit(i === seq.length - 1 ? "perfect" : (i % 3 === 2 ? "good" : "perfect"), "normal", i, pack);
+            if (i === seq.length - 1) this.scaleIndex = saved;
+          }, i * 210);
+        });
+      }
+
+      // 실드가 깨지는 소리
+      playShieldBreak() {
+        if (this.muted) return;
+        this.unlock();
+        const now = this.ctx.currentTime;
+        const n = this.ctx.createBufferSource();
+        n.buffer = this._clickBuf();
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "highpass"; hp.frequency.value = 3000;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.5, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        n.connect(hp); hp.connect(ng); ng.connect(this.master);
+        n.start(now);
+        [1568, 2093, 2637].forEach((fr, i) => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          const t = now + i * 0.035;
+          o.type = "sine";
+          o.frequency.setValueAtTime(fr, t);
+          o.frequency.exponentialRampToValueAtTime(fr * 0.6, t + 0.3);
+          g.gain.setValueAtTime(0.16, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          o.connect(g); g.connect(this.master);
+          o.start(t); o.stop(t + 0.34);
+        });
       }
 
       // 레벨업 화음
@@ -1074,6 +1287,13 @@ window.OD_FIREBASE_CONFIG = {
       accBest: 0,              // 정확도전 내 최고 정확도 (0 = 기록 없음)
       cleared: false,          // 정확도전 100타일 클리어 여부
       lastJudge: "perfect",    // 마지막 판정: perfect | exact | fast | slow (표정 스킨용)
+      feverLevel: 0,           // 0 = 없음, 1 = 피버(30콤보), 2 = 슈퍼 피버(50콤보)
+      feverFx: 0,
+      reviveUsed: false,       // 이번 판에서 부활을 썼는지 (한 판 1회)
+      reviveT: 0, reviveCue: 0,
+      paidTiles: 0,            // 이미 코인을 지급한 타일 수 (부활 후 중복 지급 방지)
+      dailyKey: 0,             // 일일 챌린지 날짜 (YYYYMMDD)
+      dailyBest: 0,            // 오늘의 내 최고 기록
       rankStatus: "",
       rankSubmitted: false,
       coinsAwarded: false,
@@ -1145,6 +1365,14 @@ window.OD_FIREBASE_CONFIG = {
     const RANKED_SEED = 20261126;       // 점수전 맵
     const ACC_SEED = 20261127;          // 정확도전 맵 (점수전과 다른 맵)
     const ACC_GOAL = 100;               // 정확도전: 이 타일 수까지 가야 순위에 등록
+    const FEVER_LV1 = 30, FEVER_LV2 = 50;   // 피버 / 슈퍼 피버 콤보 기준
+    const REVIVE_COST = 3000;               // 코인 부활 비용
+    const REVIVE_MODES = ["endless"];       // 부활을 허용하는 모드 (랭킹/일일은 공정성을 위해 제외 — 필요하면 "daily" 등을 추가)
+    const DAILY_PATH = "adofai_daily_ranking";
+    const DAILY_LOCAL_PREFIX = "adofai_daily_best_";
+    function dailyKeyNow() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+    function dailyLabel(k) { const s = String(k); return s.slice(0, 4) + "." + s.slice(4, 6) + "." + s.slice(6, 8); }
+    function dailySeed(k) { return Math.imul(k, 2654435761) >>> 0; }   // 날짜 → 시드 (다른 모드 시드와 겹치지 않게 섞음)
     function makeSeededRng(seed) {
       let a = seed >>> 0;
       return function () {
@@ -1157,8 +1385,14 @@ window.OD_FIREBASE_CONFIG = {
     let trackRand = Math.random;
 
     function resetTrackGenerator() {
+      if (state.mode === "daily") {
+        state.dailyKey = dailyKeyNow();                               // 이 판의 날짜 고정 (자정이 지나도 같은 맵으로 끝까지)
+        state.dailyBest = parseInt(lsGet(DAILY_LOCAL_PREFIX + state.dailyKey) || "0", 10) || 0;
+        loadMyDailyBest(state.dailyKey);
+      }
       trackRand = state.mode === "ranked" ? makeSeededRng(RANKED_SEED)
-        : state.mode === "accuracy" ? makeSeededRng(ACC_SEED) : Math.random;
+        : state.mode === "accuracy" ? makeSeededRng(ACC_SEED)
+        : state.mode === "daily" ? makeSeededRng(dailySeed(state.dailyKey)) : Math.random;
       state.tiles = [];
       state.nextTileId = 0;
       trackGen.heading = 0;
@@ -1576,6 +1810,10 @@ window.OD_FIREBASE_CONFIG = {
     const modeEndless = document.getElementById("modeEndless");
     const modeRanked = document.getElementById("modeRanked");
     const modeAccuracy = document.getElementById("modeAccuracy");
+    const modeDaily = document.getElementById("modeDaily");
+    const btnRevive = document.getElementById("btnRevive");
+    const feverBgEl = document.getElementById("feverBg"), feverGlowEl = document.getElementById("feverGlow");
+    const feverBadge = document.getElementById("feverBadge"), feverLabel = document.getElementById("feverLabel"), feverComboEl = document.getElementById("feverComboEl");
     const modeBadge = document.getElementById("modeBadge");
     const rankSaveStatus = document.getElementById("rankSaveStatus");
     const rankModal = document.getElementById("rankModal");
@@ -1592,6 +1830,7 @@ window.OD_FIREBASE_CONFIG = {
     const RANK_PATH = "adofai_ranking";               // 점수전
     const ACC_RANK_PATH = "adofai_accuracy_ranking";  // 정확도전
     const isRankedLike = () => state.mode === "ranked" || state.mode === "accuracy";
+    const isAutoLocked = () => isRankedLike() || state.mode === "daily";   // 일일 챌린지도 자동 연주 불가
     let rankTab = "score";
 
     function getUser() {
@@ -1610,7 +1849,7 @@ window.OD_FIREBASE_CONFIG = {
     }
 
     function syncAutoUI() {
-      const locked = isRankedLike();
+      const locked = isAutoLocked();
       if (locked) state.autoPlay = false;
       btnAutoPlay.disabled = locked;
       btnAutoPlay.classList.toggle("auto-locked", locked);
@@ -1626,20 +1865,23 @@ window.OD_FIREBASE_CONFIG = {
 
     function applyModeUI() {
       const ranked = isRankedLike();
-      const acc = state.mode === "accuracy";
-      modeBadge.textContent = acc ? "🎯 정확도전" : (ranked ? "🏆 점수전" : "무한 모드");
+      const acc = state.mode === "accuracy", daily = state.mode === "daily";
+      modeBadge.textContent = acc ? "🎯 정확도전" : daily ? "📅 일일 챌린지" : (ranked ? "🏆 점수전" : "무한 모드");
       modeBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full border " +
-        (acc ? "bg-cyan-500/20 text-cyan-300 border-cyan-400/40" : ranked ? "bg-amber-500/20 text-amber-300 border-amber-400/40" : "bg-white/10 text-slate-200 border-white/10");
+        (acc ? "bg-cyan-500/20 text-cyan-300 border-cyan-400/40" : daily ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/40" : ranked ? "bg-amber-500/20 text-amber-300 border-amber-400/40" : "bg-white/10 text-slate-200 border-white/10");
       modeEndless.classList.toggle("active", state.mode === "endless");
       modeRanked.classList.toggle("active", state.mode === "ranked");
       modeAccuracy.classList.toggle("active", acc);
+      modeDaily.classList.toggle("active", daily);
+      updateDailyLabel();
       btnStartRetry.textContent = state.phase === "gameover" ? "다시 도전 (R)" : startLabel();
       syncAutoUI();
+      renderItemPicker();
       updateHUD();
     }
 
     function startLabel() {
-      return state.mode === "accuracy" ? "정확도전 시작 (Space)" : state.mode === "ranked" ? "점수전 시작 (Space)" : "무한 모드 시작 (Space)";
+      return state.mode === "accuracy" ? "정확도전 시작 (Space)" : state.mode === "daily" ? "일일 챌린지 시작 (Space)" : state.mode === "ranked" ? "점수전 시작 (Space)" : "무한 모드 시작 (Space)";
     }
     function modeGateText() { return (state.mode === "accuracy" ? "정확도전" : "점수전") + "은 로그인이 필요해요."; }
 
@@ -1663,12 +1905,13 @@ window.OD_FIREBASE_CONFIG = {
         state.rankedBest = Number(snap.val()) || 0;
         const snap2 = await db.ref(ACC_RANK_PATH + "/" + u.uid + "/accuracy").once("value");
         state.accBest = Number(snap2.val()) || 0;
+        if (state.dailyKey) loadMyDailyBest(state.dailyKey);
         updateHUD();
       } catch (e) { console.warn("[랭킹] 내 기록 불러오기 실패", e); }
     }
 
     function renderRankStatus() {
-      if (isRankedLike() && state.rankStatus) {
+      if ((isRankedLike() || state.mode === "daily") && state.rankStatus) {
         rankSaveStatus.textContent = state.rankStatus;
         rankSaveStatus.classList.remove("hidden");
       } else {
@@ -1758,21 +2001,82 @@ window.OD_FIREBASE_CONFIG = {
       if (state.phase === "gameover" && rid === state.runId) { statBest.textContent = state.accBest ? state.accBest.toFixed(2) + "%" : "-"; }
     }
 
+    // ---------------- 📅 일일 챌린지 ----------------
+    async function loadMyDailyBest(key) {
+      const u = getUser(), db = getRankDb();
+      if (!u || !db) return;
+      try {
+        const snap = await db.ref(DAILY_PATH + "/" + key + "/" + u.uid + "/score").once("value");
+        const v = Number(snap.val()) || 0;
+        if (state.dailyKey === key && v > state.dailyBest) {
+          state.dailyBest = v;
+          lsSet(DAILY_LOCAL_PREFIX + key, String(v));
+          updateHUD();
+        }
+      } catch (e) { console.warn("[일일] 내 기록 불러오기 실패", e); }
+    }
+
+    async function submitDailyScore() {
+      if (state.mode !== "daily" || state.rankSubmitted) return;
+      state.rankSubmitted = true;
+      const rid = state.runId, key = state.dailyKey;
+      const setStatus = (t) => { if (rid === state.runId) { state.rankStatus = t; renderRankStatus(); } };
+      const score = state.tilesCleared;
+      if (score <= 0) { setStatus("기록이 없어 등록하지 않았어요."); return; }
+      const u = getUser(), db = getRankDb();
+      if (!u || !db) { setStatus("📅 오늘의 내 최고 " + state.dailyBest + "타일 (이 기기에 저장 · 로그인하면 일일 랭킹에 등록돼요)"); return; }
+      setStatus("서버에 기록 저장 중...");
+      const acc = state.totalJudged > 0 ? Math.round((state.accuracySum / state.totalJudged) * 10) / 10 : 100;
+      const entry = {
+        name: (OD.auth.label(u) || "PLAYER").slice(0, 20),
+        score: score,
+        bpm: state.maxBpmReached,
+        accuracy: acc,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      };
+      try {
+        const res = await db.ref(DAILY_PATH + "/" + key + "/" + u.uid).transaction((cur) => {
+          if (cur && Number(cur.score) >= score) return;   // 오늘 기존 기록이 더 높으면 유지
+          return entry;
+        });
+        if (res.committed) {
+          setStatus("📅 일일 랭킹 등록 완료! 오늘 내 최고 " + score + "타일");
+        } else {
+          const best = res.snapshot && res.snapshot.val() ? Number(res.snapshot.val().score) : state.dailyBest;
+          setStatus("이번 기록(" + score + ")은 오늘 내 최고(" + best + ")보다 낮아 유지됐어요.");
+        }
+      } catch (e) {
+        console.error("[일일 랭킹] 저장 실패", e);
+        setStatus("일일 기록 저장 실패: Firebase 규칙에 " + DAILY_PATH + " 경로를 추가했는지 확인해 주세요. (" + ((e && e.code) || (e && e.message) || "오류") + ")");
+      }
+      updateHUD();
+      if (state.phase === "gameover" && rid === state.runId) { statBest.textContent = bestDisplay(); }
+    }
+
+    function updateDailyLabel() {
+      const el = document.getElementById("dailyDateLabel");
+      if (el) el.textContent = dailyLabel(dailyKeyNow()) + " · 오늘의 맵";
+    }
+
     function applyRankTabUI() {
       const on = "bg-amber-500/15 text-amber-200 border-amber-400/50";
       const off = "bg-slate-900/80 text-slate-300 border-slate-700/70";
-      const tS = document.getElementById("rankTabScore"), tA = document.getElementById("rankTabAcc");
-      tS.className = "btn-interactive py-1.5 rounded-xl text-sm font-bold border " + (rankTab === "score" ? on : off);
-      tA.className = "btn-interactive py-1.5 rounded-xl text-sm font-bold border " + (rankTab === "acc" ? "bg-cyan-500/15 text-cyan-200 border-cyan-400/50" : off);
-      document.getElementById("rankTitle").textContent = rankTab === "acc" ? "🎯 정확도전 TOP 30" : "🏆 점수전 TOP 30";
+      const base = "btn-interactive py-1.5 rounded-xl text-sm font-bold border ";
+      document.getElementById("rankTabScore").className = base + (rankTab === "score" ? on : off);
+      document.getElementById("rankTabAcc").className = base + (rankTab === "acc" ? "bg-cyan-500/15 text-cyan-200 border-cyan-400/50" : off);
+      document.getElementById("rankTabDaily").className = base + (rankTab === "daily" ? "bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/50" : off);
+      document.getElementById("rankTitle").textContent = rankTab === "acc" ? "🎯 정확도전 TOP 30"
+        : rankTab === "daily" ? "📅 일일 챌린지 TOP 30 · " + dailyLabel(dailyKeyNow()) : "🏆 점수전 TOP 30";
       document.getElementById("rankNote").textContent = rankTab === "acc"
         ? "정확도전 = " + ACC_GOAL + "타일을 끝까지 클리어한 기록만 등록 · 정확도가 높은 순 (같으면 먼저 달성한 사람) · 자동 연주 불가"
+        : rankTab === "daily"
+        ? "오늘 날짜의 고정 맵으로 겨룬 기록이에요 · 자정이 지나면 새 맵과 새 랭킹으로 바뀌어요 · 자동 연주 불가"
         : "점수 = 통과한 타일 수 · 자동 연주 기록은 등록되지 않아요.";
     }
 
     async function openLeaderboard(tab) {
       if (isGameActive()) { toast("게임 중에는 열 수 없어요. R로 재시작한 뒤 이용해 주세요."); return; }
-      rankTab = tab || (state.mode === "accuracy" ? "acc" : "score");
+      rankTab = tab || (state.mode === "accuracy" ? "acc" : state.mode === "daily" ? "daily" : "score");
       rankModal.hidden = false;
       applyRankTabUI();
       rankMe.classList.add("hidden");
@@ -1788,6 +2092,11 @@ window.OD_FIREBASE_CONFIG = {
           // 정확도 높은 순 → 같으면 먼저 달성한 사람이 위
           rows.sort((a, b) => (b.accuracy - a.accuracy) || (a.t - b.t));
           rows.length = Math.min(rows.length, 30);
+        } else if (myTab === "daily") {
+          const snap = await db.ref(DAILY_PATH + "/" + dailyKeyNow()).orderByChild("score").limitToLast(60).once("value");
+          snap.forEach((c) => { const v = c.val() || {}; rows.push({ uid: c.key, name: v.name || "PLAYER", score: Number(v.score) || 0, bpm: v.bpm || 0, t: Number(v.updatedAt) || 0 }); });
+          rows.sort((a, b) => (b.score - a.score) || (a.t - b.t));
+          rows.length = Math.min(rows.length, 30);
         } else {
           const snap = await db.ref(RANK_PATH).orderByChild("score").limitToLast(30).once("value");
           snap.forEach((c) => { const v = c.val() || {}; rows.push({ uid: c.key, name: v.name || "PLAYER", score: Number(v.score) || 0, bpm: v.bpm || 0, accuracy: v.accuracy }); });
@@ -1795,12 +2104,12 @@ window.OD_FIREBASE_CONFIG = {
         }
         if (myTab !== rankTab) return;   // 로딩 중 탭을 바꾼 경우
         const me = getUser();
-        if (!rows.length) { rankList.innerHTML = '<div class="text-center text-slate-400 py-8">아직 등록된 기록이 없어요. 첫 번째 주인공이 되어보세요!</div>'; return; }
+        if (!rows.length) { rankList.innerHTML = '<div class="text-center text-slate-400 py-8">' + (myTab === "daily" ? "오늘은 아직 등록된 기록이 없어요. 첫 번째 주인공이 되어보세요!" : "아직 등록된 기록이 없어요. 첫 번째 주인공이 되어보세요!") + '</div>'; return; }
         rankList.innerHTML = rows.map((r, i) => {
           const mine = me && r.uid === me.uid;
           const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
           const val = myTab === "acc" ? r.accuracy.toFixed(2) + "%" : r.score;
-          const valCls = myTab === "acc" ? "text-cyan-300 w-16" : "text-amber-300 w-14";
+          const valCls = myTab === "acc" ? "text-cyan-300 w-16" : myTab === "daily" ? "text-fuchsia-300 w-14" : "text-amber-300 w-14";
           return `<div class="flex items-center gap-2 px-3 py-2 rounded-xl border ${mine ? "bg-emerald-500/15 border-emerald-400/40" : "bg-slate-900/70 border-slate-700/60"}">
             <span class="w-7 text-center font-black ${i < 3 ? "text-lg" : "text-slate-400"}">${medal}</span>
             <span class="flex-1 truncate font-bold ${mine ? "text-emerald-300" : "text-slate-100"}">${escapeHtml(r.name)}</span>
@@ -1818,10 +2127,13 @@ window.OD_FIREBASE_CONFIG = {
         } else if (me && myTab === "acc" && state.accBest > 0) {
           rankMe.textContent = "내 최고 정확도 " + state.accBest.toFixed(2) + "% (TOP 30 밖)";
           rankMe.classList.remove("hidden");
+        } else if (me && myTab === "daily" && state.dailyKey === dailyKeyNow() && state.dailyBest > 0) {
+          rankMe.textContent = "오늘 내 최고 " + state.dailyBest + "타일 (TOP 30 밖)";
+          rankMe.classList.remove("hidden");
         }
       } catch (e) {
         console.error("[랭킹] 불러오기 실패", e);
-        rankList.innerHTML = '<div class="text-center text-rose-300 py-8 text-sm">랭킹을 불러오지 못했어요.<br/>Firebase 데이터베이스 규칙(읽기 허용, ' + (myTab === "acc" ? "accuracy" : "score") + ' 인덱스)을 확인해 주세요.</div>';
+        rankList.innerHTML = '<div class="text-center text-rose-300 py-8 text-sm">랭킹을 불러오지 못했어요.<br/>Firebase 데이터베이스 규칙(읽기 허용, ' + (myTab === "acc" ? "accuracy" : "score") + ' 인덱스' + (myTab === "daily" ? ", " + DAILY_PATH + " 경로" : "") + ')을 확인해 주세요.</div>';
       }
     }
 
@@ -1871,7 +2183,7 @@ window.OD_FIREBASE_CONFIG = {
     function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
     function lsDel(k) { try { localStorage.removeItem(k); } catch (_) {} }
 
-    function isGameActive() { return state.phase === "countdown" || state.phase === "playing"; }
+    function isGameActive() { return state.phase === "countdown" || state.phase === "playing" || state.phase === "revive"; }
 
     function toast(msg) {
       const box = document.createElement("div");
@@ -2048,7 +2360,11 @@ window.OD_FIREBASE_CONFIG = {
       return p;
     }
     function walletUid() { const u = getUser(); return u ? u.uid : null; }
-    function displayCoins() { return wallet.coins + (wallet.cloud ? wallet.unsynced : 0); }
+    // 👑 개발자 계정: 코인 무제한 (로그인 ID가 windunder 인 계정)
+    const DEV_EMAILS = ["windunder@gw.local"];
+    function isDev() { const u = getUser(); return !!(u && u.email && DEV_EMAILS.indexOf(String(u.email).toLowerCase()) >= 0); }
+    function coinLabel() { return isDev() ? "∞" : displayCoins(); }
+    function displayCoins() { return isDev() ? 999999999 : wallet.coins + (wallet.cloud ? wallet.unsynced : 0); }
 
     function saveGuestWallet() {
       lsSet(GUEST_WALLET_KEY, JSON.stringify({ coins: wallet.coins, owned: wallet.owned, equipped: wallet.equipped }));
@@ -2141,9 +2457,11 @@ window.OD_FIREBASE_CONFIG = {
     }
 
     function refreshWalletUI() {
-      coinTextEl.textContent = displayCoins();
+      coinTextEl.textContent = coinLabel();
       if (!shopModal.hidden) renderShop();
       renderSkinPicker();
+      renderItemPicker();
+      updateReviveButton();
     }
 
     // 시작 화면 / 게임오버 화면의 스킨 선택 줄: 보유한 스킨은 바로 장착, 없는 스킨은 🔒 + 가격(누르면 상점)
@@ -2193,13 +2511,25 @@ window.OD_FIREBASE_CONFIG = {
     async function awardRunCoins() {
       if (state.coinsAwarded) return;
       state.coinsAwarded = true;
-      const rid = state.runId, score = state.tilesCleared, ranked = state.mode === "ranked", accMode = state.mode === "accuracy", auto = state.autoUsed;
+      const paid = state.paidTiles || 0;           // 부활 전에 이미 지급한 타일은 빼고 계산
+      state.paidTiles = state.tilesCleared;
+      const rid = state.runId, score = state.tilesCleared - paid, ranked = state.mode === "ranked", accMode = state.mode === "accuracy", auto = state.autoUsed;
       const accNow = finalAccuracy(), accCleared = state.cleared;
       const setText = (t) => { if (rid === state.runId) { state.coinText = t; renderCoinStatus(); } };
       if (score <= 0) return;
       if (auto) { setText("🤖 자동 연주 기록은 코인이 지급되지 않아요."); return; }
 
-      const base = score * COIN_PER_TILE;
+      let mult = 1;
+      if (state.boostActive && state.mode === "endless" && !state.autoUsed && extras) {
+        mult = 2;
+        if (!state.boostConsumed) {   // 코인이 실제로 지급되는 판에서만 1개 소모
+          state.boostConsumed = true;
+          extras.items.booster = Math.max(0, (extras.items.booster | 0) - 1);
+          saveExtras();
+          renderItemPicker();
+        }
+      }
+      const base = score * COIN_PER_TILE * mult;
       let bonus = 0, rank = 0;
       setText("🪙 코인 지급 중...");
       if (ranked && score >= RANK_BONUS_MIN_SCORE) {
@@ -2213,7 +2543,7 @@ window.OD_FIREBASE_CONFIG = {
       let res;
       try { res = await addCoins(total); } catch (e) { res = { saved: false }; }
 
-      const parts = ["점수 " + base];
+      const parts = ["점수 " + (base / mult) + (mult > 1 ? " ×2 부스터" : "")];
       if (bonus) parts.push(["🥇", "🥈", "🥉"][rank - 1] + (accMode ? " 정확도 " : " 랭킹 ") + rank + "위 보너스 +" + bonus);
       let t = "🪙 +" + total + " 코인 (" + parts.join(" · ") + ")";
       if (res && res.saved === false) t += '<br><span class="text-amber-300">서버 저장에 실패해 이 기기에 임시 보관했어요. 다음 접속 때 자동으로 다시 시도해요.</span>';
@@ -2228,6 +2558,9 @@ window.OD_FIREBASE_CONFIG = {
       ice:  { outer: "#0284c7", mid: "#38bdf8", core: "#f0f9ff", trail: "#38bdf8" }
     };
     let activeSkin = DEFAULT_SKIN;
+    var activeTheme = null;      // 현재 장착한 타일 테마 (null = 기본)
+    var soundPackKey = "";       // 현재 장착한 타격음 팩 ("" = 기본)
+    var extras = null;           // 타일 테마/타격음 장착, 소모품 보유·ON/OFF (localStorage)
 
     // 상점 상품 목록 — 지금은 비어 있음. 나중에 아래 형식으로 추가하면 바로 상점에 나타나요.
     // skin: { fx(선택: snow | candy), fire/ice: { outer, mid, core, trail, deco(선택: bauble | candy | pumpkin | ghost | emoji | flame | icecrystal | donut | square | triangle) } }
@@ -2309,20 +2642,111 @@ window.OD_FIREBASE_CONFIG = {
         ice:  { outer: "#0284c7", mid: "#fde047", core: "#fef9c3", trail: "#38bdf8", deco: "teacher" }
       }
     });
+    SHOP_ITEMS.push({
+      id: "ballgame", category: "skin", name: "⚽🏀 축구공·농구공", price: 1000,
+      desc: "불은 축구공, 얼음은 농구공 · 축구공으로 죽으면 축구선수가 달려와 농구공을 뻥! 차고, 농구공으로 죽으면 농구선수가 축구공을 들어 던지고 — 둘 다 따봉을 날려요",
+      skin: {
+        fire: { outer: "#64748b", mid: "#e2e8f0", core: "#ffffff", trail: "#cbd5e1", deco: "soccer" },
+        ice:  { outer: "#9a3412", mid: "#f97316", core: "#fdba74", trail: "#fb923c", deco: "basketball" }
+      }
+    });
+    // ---- 타일 테마 / 타격음 / 소모성 아이템 ----
+    SHOP_ITEMS.push(
+      { id: "theme_neon", category: "theme", name: "🌃 네온 사이버펑크", price: 2000,
+        desc: "어두운 밤하늘에 형광 마젠타·시안 테두리가 번쩍이는 글로우 타일" },
+      { id: "theme_sakura", category: "theme", name: "🌸 벚꽃 길", price: 2500,
+        desc: "파스텔 핑크 타일 위에 꽃잎이 놓이고, 배경엔 벚꽃잎이 흩날려요" },
+      { id: "theme_retro", category: "theme", name: "👾 레트로 8비트", price: 3000,
+        desc: "픽셀 느낌의 각진 타일과 선명한 테두리, 고전 게임 컬러 팔레트" },
+      { id: "snd_chip", category: "sound", name: "🎮 8비트 칩튠", price: 1500, pack: "chip",
+        desc: "스퀘어파 기반의 경쾌한 레트로 게임 효과음" },
+      { id: "snd_kalimba", category: "sound", name: "🎶 칼림바 / 오르골", price: 2000, pack: "kalimba",
+        desc: "부드럽고 잔잔한 사인파에 짧은 잔향이 남는 소리" },
+      { id: "snd_wood", category: "sound", name: "🪵 목탁", price: 2500, pack: "wood",
+        desc: "짧고 통통 튀는 나무 타격음" },
+      { id: "item_shield", category: "item", name: "🛡️ 실드", price: 1500, key: "shield",
+        desc: "게임 중 판정을 1회 놓쳐도 방어막이 대신 깨지고 콤보를 유지한 채 넘어가요 (한 판에 1개 · 무한 모드 전용)" },
+      { id: "item_booster", category: "item", name: "🪙 코인 2배 부스터", price: 1000, key: "booster",
+        desc: "해당 판에서 얻는 코인이 2배! 코인이 지급된 판에만 소모돼요 (무한 모드 전용)" }
+    );
     SHOP_ITEMS.sort((a, b) => (a.price | 0) - (b.price | 0));   // 상점·스킨 선택 줄: 가격 낮은 순
-    const SHOP_CATEGORIES = [{ id: "skin", name: "스킨" }];
+    const SHOP_CATEGORIES = [
+      { id: "skin", name: "행성 스킨" },
+      { id: "theme", name: "타일 테마" },
+      { id: "sound", name: "타격음" },
+      { id: "item", name: "아이템" }
+    ];
     let shopCat = "skin";
+
+    const ITEM_DEFS = [
+      { key: "shield", id: "item_shield", icon: "🛡️", name: "실드", short: "실수 1회 방어" },
+      { key: "booster", id: "item_booster", icon: "🪙", name: "2배 부스터", short: "코인 ×2" }
+    ];
+    const MAX_ITEM_STACK = 99;
+
+    // 타일 테마 정의 (배경 · 타일 · 연결선 색)
+    const TILE_THEMES = {
+      theme_neon: {
+        id: "theme_neon", symbol: "dot", dot: "rgba(34,229,255,0.85)", glow: 14, sq: false,
+        bg: "radial-gradient(circle at 50% 50%, rgba(170,20,190,0.40) 0px, #0a0416 calc(max(100vw, 100vh) * 0.48), #02010a calc(max(100vw, 100vh) * 0.8))",
+        grid: "rgba(217,70,239,0.10)",
+        tile: { border: "#ff2bd6", fill: "rgba(12,3,28,0.96)", glow: "#ff2bd6", passedBorder: "#22e5ff", passedFill: "rgba(4,22,40,0.96)", passedGlow: "#22e5ff", lw: 2.5 },
+        connOut: "rgba(217,70,239,0.30)", connOutPassed: "rgba(34,229,255,0.40)", connIn: "rgba(8,2,20,0.95)"
+      },
+      theme_sakura: {
+        id: "theme_sakura", symbol: "flower", dot: "#f9a8d4", glow: 0, sq: false, overlay: "petals",
+        bg: "radial-gradient(circle at 50% 50%, #7d3f66 0px, #3b1c35 calc(max(100vw, 100vh) * 0.48), #1c0e1d calc(max(100vw, 100vh) * 0.8))",
+        grid: "rgba(251,207,232,0.06)",
+        tile: { border: "#f9a8d4", fill: "rgba(255,222,236,0.94)", glow: null, passedBorder: "#fda4af", passedFill: "rgba(255,243,248,0.97)", passedGlow: null, lw: 2.5 },
+        connOut: "rgba(251,207,232,0.22)", connOutPassed: "rgba(253,164,175,0.38)", connIn: "rgba(72,30,62,0.92)"
+      },
+      theme_retro: {
+        id: "theme_retro", symbol: "pixel", dot: "#f4f4f4", glow: 0, sq: true, noStars: true, overlay: "pixelstars",
+        bg: "linear-gradient(#1a1c2c, #1a1c2c)",
+        grid: "rgba(115,239,247,0.10)",
+        tile: { border: "#94b0c2", fill: "#333c57", glow: null, passedBorder: "#a7f070", passedFill: "#38b764", passedGlow: null, lw: 3 },
+        connOut: "rgba(148,176,194,0.35)", connOutPassed: "rgba(167,240,112,0.5)", connIn: "#0f1020"
+      }
+    };
+    const SOUND_PACKS = { snd_chip: "chip", snd_kalimba: "kalimba", snd_wood: "wood" };
+
+    // ---- localStorage: 장착 상태 + 소모품 (계정/게스트별로 따로) ----
+    function extrasKey() { return "adofai_extras_v1_" + (walletUid() || "guest"); }
+    function defaultExtras() { return { theme: "", sound: "", items: { shield: 0, booster: 0 }, on: { shield: true, booster: true } }; }
+    function loadExtras() {
+      const d = defaultExtras();
+      try {
+        const p = JSON.parse(lsGet(extrasKey()) || "{}") || {};
+        if (typeof p.theme === "string") d.theme = p.theme;
+        if (typeof p.sound === "string") d.sound = p.sound;
+        for (const k of ["shield", "booster"]) {
+          if (p.items && Number.isFinite(Number(p.items[k]))) d.items[k] = Math.max(0, Math.min(MAX_ITEM_STACK, Math.floor(Number(p.items[k]))));
+          if (p.on && typeof p.on[k] === "boolean") d.on[k] = p.on[k];
+        }
+      } catch (_) {}
+      extras = d;
+    }
+    function saveExtras() { if (extras) lsSet(extrasKey(), JSON.stringify(extras)); }
+    function applyExtras() {
+      if (!extras) return;
+      if (extras.theme && !wallet.owned[extras.theme]) extras.theme = "";   // 보유하지 않은 테마는 해제
+      if (extras.sound && !wallet.owned[extras.sound]) extras.sound = "";
+      activeTheme = TILE_THEMES[extras.theme] || null;
+      soundPackKey = SOUND_PACKS[extras.sound] || "";
+    }
 
     function applyEquipped() {
       const item = SHOP_ITEMS.find((i) => i.id === wallet.equipped && wallet.owned[i.id]);
       activeSkin = item && item.skin ? { id: item.id, fx: item.skin.fx || "", fire: Object.assign({}, DEFAULT_SKIN.fire, item.skin.fire), ice: Object.assign({}, DEFAULT_SKIN.ice, item.skin.ice) } : DEFAULT_SKIN;
+      loadExtras();
+      applyExtras();
     }
 
     async function buyItem(id) {
       const item = SHOP_ITEMS.find((i) => i.id === id);
       if (!item) return { ok: false, msg: "없는 상품이에요." };
       if (wallet.owned[id]) return { ok: false, msg: "이미 가지고 있어요." };
-      const price = Math.max(0, Math.floor(item.price) || 0);
+      const price = isDev() ? 0 : Math.max(0, Math.floor(item.price) || 0);
       const uid = walletUid();
       if (!uid) {
         if (wallet.coins < price) return { ok: false, msg: "코인이 부족해요." };
@@ -2408,7 +2832,7 @@ window.OD_FIREBASE_CONFIG = {
     }
 
     function renderShop() {
-      $id("shopCoins").textContent = displayCoins();
+      $id("shopCoins").textContent = coinLabel();
       $id("shopWalletNote").textContent = wallet.error
         ? wallet.error
         : (wallet.cloud ? "코인과 구매 내역은 내 계정에 저장돼요." : "게스트 코인은 이 기기에만 저장돼요. 로그인하면 계정 코인을 따로 모아요.");
@@ -2424,15 +2848,74 @@ window.OD_FIREBASE_CONFIG = {
       if (shopCat === "skin") {
         const eq = !wallet.equipped;
         cards.push(cardHtml({ id: "", name: "기본 스킨", desc: "처음 제공되는 불과 얼음", swatches: previewImg(DEFAULT_SKIN, 52), owned: true, equipped: eq, price: 0 }));
-      }
-      for (const it of SHOP_ITEMS.filter((i) => i.category === shopCat)) {
-        cards.push(cardHtml({ id: it.id, name: it.name, desc: it.desc || "", swatches: previewImg(mergedSkin(it), 52), owned: !!wallet.owned[it.id], equipped: wallet.equipped === it.id, price: it.price | 0 }));
+        for (const it of SHOP_ITEMS.filter((i) => i.category === "skin")) {
+          cards.push(cardHtml({ id: it.id, name: it.name, desc: it.desc || "", swatches: previewImg(mergedSkin(it), 52), owned: !!wallet.owned[it.id], equipped: wallet.equipped === it.id, price: it.price | 0 }));
+        }
+      } else if (shopCat === "theme") {
+        cards.push(extraCardHtml({ cat: "theme", id: "", name: "기본", desc: "기존 타일 스타일 (무료)", preview: themePreviewHtml(null), owned: true, equipped: !extras.theme, price: 0 }));
+        for (const it of SHOP_ITEMS.filter((i) => i.category === "theme")) {
+          cards.push(extraCardHtml({ cat: "theme", id: it.id, name: it.name, desc: it.desc, preview: themePreviewHtml(it.id), owned: !!wallet.owned[it.id], equipped: extras.theme === it.id, price: it.price | 0 }));
+        }
+      } else if (shopCat === "sound") {
+        cards.push(extraCardHtml({ cat: "sound", id: "", name: "기본", desc: "기존 타격음 (무료)", preview: '<span class="text-3xl">🔔</span>', owned: true, equipped: !extras.sound, price: 0, previewable: true }));
+        for (const it of SHOP_ITEMS.filter((i) => i.category === "sound")) {
+          cards.push(extraCardHtml({ cat: "sound", id: it.id, name: it.name, desc: it.desc, preview: '<span class="text-3xl">' + escapeHtml(it.name.split(" ")[0]) + "</span>", owned: !!wallet.owned[it.id], equipped: extras.sound === it.id, price: it.price | 0, previewable: true }));
+        }
+      } else if (shopCat === "item") {
+        for (const it of SHOP_ITEMS.filter((i) => i.category === "item")) {
+          cards.push(itemCardHtml(it));
+        }
       }
       let html = cards.join("");
       if (!SHOP_ITEMS.some((i) => i.category === shopCat)) {
         html += '<div class="col-span-2 rounded-2xl border border-dashed border-slate-600/70 bg-slate-900/50 p-5 text-center text-sm text-slate-300 leading-relaxed">🛠 아직 판매 중인 상품이 없어요.<br/><span class="text-xs text-slate-400">곧 새 스킨이 들어와요! 그동안 코인을 모아 두세요.</span></div>';
       }
       shopGrid.innerHTML = html;
+      $id("shopRules").innerHTML += shopCat === "item" ? "<br/>🛡️ 실드와 🪙 부스터는 무한 모드에서만 쓸 수 있어요. 랭킹전·정확도전·일일 챌린지에서는 공정성을 위해 사용할 수 없어요." : "";
+    }
+
+    function themePreviewHtml(id) {
+      const th = id ? TILE_THEMES[id] : null;
+      const bg = th ? (id === "theme_neon" ? "linear-gradient(135deg,#2a0a3d,#0a0416)" : id === "theme_sakura" ? "linear-gradient(135deg,#7d3f66,#3b1c35)" : "#1a1c2c") : "linear-gradient(135deg,#1b2a4a,#090d16)";
+      const t = th ? th.tile : { border: "rgba(148,163,184,0.55)", fill: "rgba(15,23,42,0.95)", passedBorder: "rgba(56,189,248,0.65)", passedFill: "rgba(15,23,42,0.95)" };
+      const r = th && th.sq ? "0" : "6px";
+      const glow = (c) => th && th.glow ? "box-shadow:0 0 8px " + c + ";" : "";
+      const tile = (b, f) => '<span style="display:inline-block;width:22px;height:22px;border:2.5px solid ' + b + ";background:" + f + ";border-radius:" + r + ";" + glow(b) + '"></span>';
+      const deco = id === "theme_sakura" ? '<span style="position:absolute;left:8px;top:4px;font-size:10px;opacity:.8">🌸</span><span style="position:absolute;right:10px;bottom:4px;font-size:9px;opacity:.7">🌸</span>' : "";
+      return '<div style="position:relative;width:100%;height:100%;border-radius:12px;background:' + bg + ';display:flex;align-items:center;justify-content:center;gap:6px;overflow:hidden">' +
+        tile(t.passedBorder, t.passedFill) + tile(t.passedBorder, t.passedFill) + tile(t.border, t.fill) + deco + "</div>";
+    }
+
+    function extraCardHtml(c) {
+      let btn;
+      if (c.equipped) btn = '<button disabled class="flex-1 py-1.5 rounded-xl text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-400/30">장착 중</button>';
+      else if (c.owned) btn = '<button data-act="equip-extra" data-cat="' + c.cat + '" data-id="' + escapeHtml(c.id) + '" class="btn-interactive flex-1 py-1.5 rounded-xl text-xs font-bold text-sky-200 bg-slate-800/80 border border-sky-400/30">장착하기</button>';
+      else {
+        const can = displayCoins() >= c.price;
+        btn = '<button data-act="buy-extra" data-cat="' + c.cat + '" data-id="' + escapeHtml(c.id) + '" class="btn-interactive flex-1 py-1.5 rounded-xl text-xs font-bold ' +
+          (can ? "text-yellow-200 bg-yellow-500/15 border border-yellow-400/40" : "text-slate-500 bg-slate-800/60 border border-slate-700/60") + '">🪙 ' + c.price.toLocaleString() + " 구매</button>";
+      }
+      const prev = c.previewable ? '<button data-act="preview-sound" data-id="' + escapeHtml(c.id) + '" class="btn-interactive px-2.5 py-1.5 rounded-xl text-xs font-bold text-fuchsia-200 bg-fuchsia-500/10 border border-fuchsia-400/30" title="미리 듣기">🔊 미리 듣기</button>' : "";
+      const status = c.price === 0 ? '<span class="text-[10px] font-bold text-slate-400">무료</span>' : (c.owned ? '<span class="text-[10px] font-bold text-emerald-300">보유 중</span>' : '<span class="text-[10px] font-bold text-yellow-300">🪙 ' + c.price.toLocaleString() + "</span>");
+      return '<div class="rounded-2xl border ' + (c.equipped ? "border-amber-400/60" : "border-slate-700/70") + ' bg-slate-900/70 p-3 flex flex-col gap-2">' +
+        '<div class="h-16 rounded-xl bg-slate-950/70 flex items-center justify-center overflow-hidden">' + c.preview + "</div>" +
+        '<div class="flex items-center justify-between gap-1"><div class="font-black text-sm text-white leading-tight">' + escapeHtml(c.name) + "</div>" + status + "</div>" +
+        '<div class="text-[11px] text-slate-400 leading-snug min-h-[28px]">' + escapeHtml(c.desc) + "</div>" +
+        (prev ? '<div class="flex flex-col gap-1.5">' + prev + '<div class="flex">' + btn + "</div></div>" : '<div class="flex">' + btn + "</div>") + "</div>";
+    }
+
+    function itemCardHtml(it) {
+      const n = (extras.items[it.key] | 0), on = !!extras.on[it.key];
+      const can = displayCoins() >= it.price;
+      const buy = '<button data-act="buy-item" data-id="' + it.id + '" class="btn-interactive flex-1 py-1.5 rounded-xl text-xs font-bold ' +
+        (can ? "text-yellow-200 bg-yellow-500/15 border border-yellow-400/40" : "text-slate-500 bg-slate-800/60 border border-slate-700/60") + '">🪙 ' + it.price.toLocaleString() + " 구매</button>";
+      const tog = n > 0 ? '<button data-act="toggle-item" data-id="' + it.key + '" class="btn-interactive px-3 py-1.5 rounded-xl text-xs font-bold ' +
+        (on ? "text-emerald-300 bg-emerald-500/10 border border-emerald-400/30" : "text-slate-400 bg-slate-800/70 border border-slate-600/60") + '">' + (on ? "사용 ON" : "사용 OFF") + "</button>" : "";
+      return '<div class="rounded-2xl border ' + (n > 0 && on ? "border-amber-400/50" : "border-slate-700/70") + ' bg-slate-900/70 p-3 flex flex-col gap-2">' +
+        '<div class="h-16 rounded-xl bg-slate-950/70 flex items-center justify-center text-4xl">' + escapeHtml(it.name.split(" ")[0]) + "</div>" +
+        '<div class="flex items-center justify-between gap-1"><div class="font-black text-sm text-white leading-tight">' + escapeHtml(it.name.split(" ").slice(1).join(" ")) + '</div><span class="text-[11px] font-black ' + (n > 0 ? "text-emerald-300" : "text-slate-500") + '">보유 ' + n + "개</span></div>" +
+        '<div class="text-[11px] text-slate-400 leading-snug min-h-[28px]">' + escapeHtml(it.desc) + "</div>" +
+        '<div class="flex gap-1.5">' + buy + tog + "</div></div>";
     }
 
     function cardHtml(c) {
@@ -2477,23 +2960,195 @@ window.OD_FIREBASE_CONFIG = {
       const b = e.target.closest("button[data-cat]");
       if (b) { shopCat = b.dataset.cat; renderShop(); }
     });
+    function setExtraEquip(cat, id) {
+      if (cat === "theme") extras.theme = id; else if (cat === "sound") extras.sound = id;
+      saveExtras();
+      applyExtras();
+    }
+    async function buyConsumable(id) {
+      const it = SHOP_ITEMS.find((i) => i.id === id && i.category === "item");
+      if (!it) return { ok: false, msg: "없는 상품이에요." };
+      if ((extras.items[it.key] | 0) >= MAX_ITEM_STACK) return { ok: false, msg: "최대 " + MAX_ITEM_STACK + "개까지 보유할 수 있어요." };
+      const r = await spendCoins(it.price);
+      if (!r.ok) return r;
+      extras.items[it.key] = (extras.items[it.key] | 0) + 1;
+      saveExtras();
+      return { ok: true };
+    }
+    function previewSound(id) {
+      if (audio.muted) { toast("소리가 꺼져 있어요. 음소거를 해제해 주세요."); return; }
+      audio.previewPack(SOUND_PACKS[id] || "");
+    }
     shopGrid.addEventListener("click", async (e) => {
       const b = e.target.closest("button[data-act]");
       if (!b || shopBusy) return;
+      const act = b.dataset.act, id = b.dataset.id;
+      if (act === "preview-sound") { previewSound(id); return; }
+      if (act === "toggle-item") { extras.on[id] = !extras.on[id]; saveExtras(); refreshWalletUI(); return; }
       shopBusy = true;
       try {
-        const id = b.dataset.id;
-        const r = b.dataset.act === "buy" ? await buyItem(id) : await equipItem(id);
-        if (r.ok && b.dataset.act === "buy") { const eq = await equipItem(id); toast(eq.ok ? "구매 완료! 바로 장착했어요." : "구매 완료!"); }
-        else if (!r.ok) toast(r.msg || "처리하지 못했어요.");
+        if (act === "buy-item") {
+          const r = await buyConsumable(id);
+          toast(r.ok ? "구매 완료! 무한 모드에서 자동으로 사용돼요." : (r.msg || "구매하지 못했어요."));
+        } else if (act === "buy-extra") {
+          const r = await buyItem(id);
+          if (r.ok) { setExtraEquip(b.dataset.cat, id); toast("구매 완료! 바로 장착했어요."); }
+          else toast(r.msg || "구매하지 못했어요.");
+        } else if (act === "equip-extra") {
+          setExtraEquip(b.dataset.cat, id);
+        } else {
+          const r = act === "buy" ? await buyItem(id) : await equipItem(id);
+          if (r.ok && act === "buy") { const eq = await equipItem(id); toast(eq.ok ? "구매 완료! 바로 장착했어요." : "구매 완료!"); }
+          else if (!r.ok) toast(r.msg || "처리하지 못했어요.");
+        }
         applyEquipped();
         refreshWalletUI();
       } finally { shopBusy = false; }
     });
 
+    // ---------------- 🎒 시작/게임오버 화면의 아이템 줄 + 게임 중 배지 ----------------
+    function renderItemPicker() {
+      const row = document.getElementById("itemPickerRow");
+      if (!row || !extras) return;
+      const endless = state.mode === "endless";
+      const note = document.getElementById("itemModeNote");
+      if (note) note.textContent = endless ? "(무한 모드 전용)" : "· 이 모드에서는 사용할 수 없어요";
+      row.innerHTML = ITEM_DEFS.map((d) => {
+        const n = extras.items[d.key] | 0, on = endless && !!extras.on[d.key] && n > 0;
+        const cls = on ? "border-amber-400/60 bg-amber-500/10" : "border-slate-700/70 bg-slate-900/60";
+        const chip = n <= 0 ? '<span class="text-yellow-300">🛒 구매</span>' : (on ? '<span class="text-emerald-300">ON</span>' : '<span class="text-slate-400">OFF</span>');
+        return '<button type="button" data-item="' + d.key + '" class="btn-interactive rounded-xl border p-2 flex items-center gap-2 text-left ' + cls + (endless ? "" : " opacity-50") + '">' +
+          '<span class="text-2xl">' + d.icon + "</span>" +
+          '<span class="flex-1 min-w-0"><span class="block text-[12px] font-black text-slate-100 truncate">' + d.name + '</span><span class="block text-[10px] text-slate-400">보유 ' + n + "개 · " + d.short + "</span></span>" +
+          '<span class="text-[11px] font-black">' + chip + "</span></button>";
+      }).join("");
+    }
+    $id("itemPickerRow").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-item]");
+      if (!b) return;
+      b.blur();
+      const key = b.dataset.item;
+      if (state.mode !== "endless") { toast("아이템은 무한 모드에서만 사용할 수 있어요."); return; }
+      if ((extras.items[key] | 0) <= 0) { shopCat = "item"; openShop(); return; }
+      extras.on[key] = !extras.on[key];
+      saveExtras();
+      renderItemPicker();
+    });
+    $id("itemShopLink").addEventListener("click", (e) => { e.stopPropagation(); e.currentTarget.blur(); shopCat = "item"; openShop(); });
+
+    function renderItemBadge() {
+      const el = document.getElementById("itemBadge");
+      if (!el) return;
+      let html = "";
+      if (isGameActive()) {
+        if (state.shieldActive) html += '<span style="background:rgba(8,145,178,.35);border:1px solid rgba(103,232,249,.6);color:#a5f3fc">🛡️ 실드 대기 중</span>';
+        if (state.boostActive) html += '<span style="background:rgba(202,138,4,.3);border:1px solid rgba(250,204,21,.55);color:#fde68a">🪙 코인 ×2</span>';
+      }
+      if (el._v === html) return;
+      el._v = html;
+      el.innerHTML = html;
+      el.classList.toggle("hidden", !html);
+    }
+
+    // 🛡️ 실드: 판정을 놓치면 게임 오버 대신 방어막이 깨지고 해당 타일을 넘어감 (콤보 유지)
+    function tryShieldSave() {
+      if (!state.shieldActive || state.shieldUsed || state.mode !== "endless" || state.autoUsed || state.autoPlay) return false;
+      if (state.phase !== "playing" && state.phase !== "countdown") return false;
+      if (!state.tiles[state.currentIndex + 1]) return false;
+      state.shieldUsed = true;
+      state.shieldActive = false;
+      extras.items.shield = Math.max(0, (extras.items.shield | 0) - 1);
+      saveExtras();
+      const { firePos, icePos } = getPlanetPositions();
+      state.phase = "playing";
+      commitTileHit(true, 0);   // 놓친 타일을 방어막이 대신 받아 줌 (콤보는 끊기지 않고 이어짐)
+      for (const p of [firePos, icePos]) {
+        spawnCrashParticles(p.x, p.y, ["#67e8f9", "#bae6fd", "#ffffff"]);
+        state.ripples.push({ x: p.x, y: p.y, r: 12, maxR: 120, alpha: 1, color: "#67e8f9" });
+        state.ripples.push({ x: p.x, y: p.y, r: 6, maxR: 80, alpha: 1, color: "#ffffff" });
+      }
+      const t = state.tiles[state.currentIndex];
+      if (t) spawnFloatingLabel(t.x * TILE_STEP, t.y * TILE_STEP - 76, "🛡️ 실드 발동! 콤보 유지", "#67e8f9");
+      state.shakeTimer = 0.18; state.shakeMag = 6;
+      const fl = document.getElementById("shieldFlash");
+      if (fl) { fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on"); }
+      audio.playShieldBreak();
+      renderItemBadge();
+      renderItemPicker();
+      return true;
+    }
+
+    // 실드가 켜져 있는 동안 행성을 감싸는 방어막
+    function drawShieldBubble() {
+      if (!state.shieldActive || !isGameActive()) return;
+      const { firePos, icePos } = getPlanetPositions();
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
+      ctx.save();
+      for (const p of [firePos, icePos]) {
+        const r = PLANET_RADIUS * (1.75 + pulse * 0.1);
+        ctx.fillStyle = "rgba(103,232,249," + (0.10 + pulse * 0.06) + ")";
+        ctx.strokeStyle = "rgba(165,243,252," + (0.55 + pulse * 0.3) + ")";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 타일 테마 오버레이: 🌸 흩날리는 꽃잎 / 👾 픽셀 별
+    let flowerSprite = null;
+    function getFlowerSprite() {
+      if (flowerSprite) return flowerSprite;
+      const c = document.createElement("canvas");
+      c.width = c.height = 48;
+      const g = c.getContext("2d");
+      g.translate(24, 24);
+      for (let k = 0; k < 5; k++) {
+        g.save(); g.rotate((k * Math.PI * 2) / 5);
+        g.fillStyle = "#f472b6"; g.beginPath(); g.ellipse(0, -9, 5.6, 9, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(255,255,255,0.5)"; g.beginPath(); g.ellipse(0, -11, 2, 4.2, 0, 0, Math.PI * 2); g.fill();
+        g.restore();
+      }
+      g.fillStyle = "#fde68a"; g.beginPath(); g.arc(0, 0, 3.4, 0, Math.PI * 2); g.fill();
+      return (flowerSprite = c);
+    }
+    const PIXEL_STAR_COLORS = ["#566c86", "#94b0c2", "#73eff7", "#f4f4f4"];
+    function drawThemeOverlay() {
+      const th = activeTheme;
+      if (!th || !th.overlay) return;
+      if (th.overlay === "petals") {
+        const now = performance.now() * 0.001;
+        ctx.save();
+        for (let i = 0; i < 26; i++) {
+          const sp = 22 + ((i * 37) % 28);
+          let x = i * 97.3 + now * (8 + (i % 5) * 3) + Math.sin(now * 0.7 + i) * 28 - state.camX * 0.04;
+          let y = i * 53.1 + now * sp - state.camY * 0.04;
+          const W = viewW + 40, H = viewH + 40;
+          x = (((x % W) + W) % W) - 20;
+          y = (((y % H) + H) % H) - 20;
+          const s = 4 + (i % 4) * 1.4;
+          ctx.globalAlpha = 0.3 + (i % 3) * 0.12;
+          ctx.fillStyle = i % 2 ? "#fbcfe8" : "#f9a8d4";
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(now * (0.8 + (i % 4) * 0.35) + i);
+          ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      } else if (th.overlay === "pixelstars") {
+        let j = 0;
+        for (const s of state.stars) {
+          const sx = ((s.x - state.camX * s.parallax) % viewW + viewW) % viewW;
+          const sy = ((s.y - state.camY * s.parallax) % viewH + viewH) % viewH;
+          ctx.fillStyle = PIXEL_STAR_COLORS[(j++) & 3];
+          ctx.fillRect(sx | 0, sy | 0, s.r > 1.3 ? 3 : 2, s.r > 1.3 ? 3 : 2);
+        }
+      }
+    }
+
     loadGuestWallet();
     applyEquipped();
-    coinTextEl.textContent = displayCoins();   // 스킨 선택 줄은 모든 상수가 준비된 뒤 onload에서 그림
+    coinTextEl.textContent = coinLabel();   // 스킨 선택 줄은 모든 상수가 준비된 뒤 onload에서 그림
 
     let hudTierLevel = -1;
     function setTxt(el, v) {
@@ -2502,12 +3157,15 @@ window.OD_FIREBASE_CONFIG = {
     }
     function bestDisplay() {
       if (state.mode === "accuracy") return state.accBest ? state.accBest.toFixed(2) + "%" : "-";
+      if (state.mode === "daily") return state.dailyBest;
       return state.mode === "ranked" ? state.rankedBest : state.bestScore;
     }
     function updateHUD() {
+      renderItemBadge();
       setTxt(hudDistance, state.mode === "accuracy" ? state.tilesCleared + "/" + ACC_GOAL : state.tilesCleared);
       setTxt(hudBest, bestDisplay());
       setTxt(hudBpm, state.currentBPM);
+      updateFeverUI();
 
       const acc = state.totalJudged > 0
         ? (state.accuracySum / state.totalJudged).toFixed(1)
@@ -2575,8 +3233,9 @@ window.OD_FIREBASE_CONFIG = {
     // --------------------------------------------------------------------------
     function initRun(startImmediately = false) {
       // 랭킹전 도중 재시작하면 그때까지의 기록을 제출
-      if (state.phase === "playing" || state.phase === "countdown") {
+      if (state.phase === "playing" || state.phase === "countdown" || state.phase === "revive") {
         if (state.mode === "ranked") submitRankedScore();
+        if (state.mode === "daily") submitDailyScore();
         if (state.mode === "accuracy") submitAccuracyScore();   // 100타일 전 재시작이면 등록 안 됨
         awardRunCoins();   // 도중 재시작해도 그때까지의 점수만큼 코인 지급
       }
@@ -2588,17 +3247,26 @@ window.OD_FIREBASE_CONFIG = {
         if (window.OD && OD.showGate) OD.showGate(gate);
       }
       // 점수전/정확도전에서는 자동 연주 강제 해제
-      if (isRankedLike() && state.autoPlay) {
+      if (isAutoLocked() && state.autoPlay) {
         state.autoPlay = false;
       }
       state.rankSubmitted = false;
       state.cleared = false;
       state.lastJudge = "perfect";
+      state.reviveUsed = false; state.reviveT = 0; state.reviveCue = 0; state.paidTiles = 0;
+      setFeverLevel(0);
       state.coinsAwarded = false;
       state.coinText = "";
       state.death = null;
       state.emojiTap = 0;
       state.autoUsed = state.autoPlay;
+      // 🎒 소모성 아이템: 무한 모드(자동 연주 아님)에서만 적용
+      {
+        const itemOk = state.mode === "endless" && !state.autoPlay && !!extras;
+        state.shieldActive = itemOk && !!extras.on.shield && (extras.items.shield | 0) > 0;
+        state.boostActive = itemOk && !!extras.on.booster && (extras.items.booster | 0) > 0;
+        state.shieldUsed = false; state.boostConsumed = false;
+      }
       state.rankStatus = "";
       state.runId = (state.runId || 0) + 1;
       applyModeUI();
@@ -2658,11 +3326,13 @@ window.OD_FIREBASE_CONFIG = {
     }
 
     function showStartModal() {
-      const ranked = state.mode === "ranked", accM = state.mode === "accuracy";
-      modalBadge.textContent = accM ? "ACCURACY MATCH" : ranked ? "SCORE MATCH" : "ENDLESS RHYTHM CHALLENGE";
+      const ranked = state.mode === "ranked", accM = state.mode === "accuracy", dailyM = state.mode === "daily";
+      modalBadge.textContent = accM ? "ACCURACY MATCH" : dailyM ? "DAILY CHALLENGE" : ranked ? "SCORE MATCH" : "ENDLESS RHYTHM CHALLENGE";
       modalBadge.className = "inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-white/10 text-amber-300 border border-white/15 mb-3";
-      modalTitle.textContent = accM ? "정확도전" : ranked ? "점수전" : "불과 얼음의 무한 질주";
-      if (accM) {
+      modalTitle.textContent = accM ? "정확도전" : dailyM ? "일일 챌린지" : ranked ? "점수전" : "불과 얼음의 무한 질주";
+      if (dailyM) {
+        modalDesc.innerHTML = `<span class="text-fuchsia-300 font-bold">📅 ${dailyLabel(dailyKeyNow())}</span> 오늘의 맵이에요!<br/>같은 날엔 모두 <span class="text-amber-300 font-semibold">같은 맵</span>, 자정이 지나면 새 맵으로 바뀌어요.<br/>오늘 내 최고 <span class="text-emerald-300 font-bold">${state.dailyBest}타일</span> · 로그인하면 일일 랭킹에 등록돼요.`;
+      } else if (accM) {
         modalDesc.innerHTML = `<span class="text-amber-300 font-semibold">자동 연주 없이</span> <span class="text-cyan-300 font-bold">${ACC_GOAL}타일</span>까지 도달하세요!<br/>끝까지 간 사람만 <span class="text-emerald-300 font-bold">정확도가 높은 순서</span>로 랭킹에 올라가요. (점수전과 다른 맵)`;
       } else if (ranked) {
         modalDesc.innerHTML = `<span class="text-amber-300 font-semibold">자동 연주 없이</span> 순수 실력으로 도전!<br/>한 번 실패하면 끝나며, <span class="text-emerald-300 font-bold">나의 최고 기록</span>이 서버 랭킹에 저장돼요.`;
@@ -2672,6 +3342,7 @@ window.OD_FIREBASE_CONFIG = {
       resultStats.classList.add("hidden");
       btnStartRetry.textContent = startLabel();
       btnToMenu.classList.add("hidden");
+      updateReviveButton();
       modalOverlay.classList.remove("hidden");
     }
 
@@ -2692,6 +3363,8 @@ window.OD_FIREBASE_CONFIG = {
       }
       modalDesc.textContent = state.mode === "accuracy"
         ? (state.cleared ? "최종 정확도 " + finalAccuracy().toFixed(2) + "% — 정확도가 높을수록 순위가 올라가요!" : ACC_GOAL + "타일까지 가야 정확도 순위에 등록돼요. 다시 도전!")
+        : state.mode === "daily"
+        ? "📅 " + dailyLabel(state.dailyKey || dailyKeyNow()) + " 일일 챌린지 종료! 오늘 내 최고 " + state.dailyBest + "타일"
         : state.mode === "ranked"
         ? "점수전 도전이 끝났어요. 다시 도전해 순위를 올려보세요!"
         : state.autoPlay
@@ -2718,6 +3391,7 @@ window.OD_FIREBASE_CONFIG = {
       btnToMenu.classList.remove("hidden");
       renderRankStatus();
       renderCoinStatus();
+      updateReviveButton();
       modalOverlay.classList.remove("hidden");
     }
 
@@ -2773,6 +3447,7 @@ window.OD_FIREBASE_CONFIG = {
 
       // 너무 일찍 누른 경우
       if (diff < -hitWindow) {
+        if (tryShieldSave()) return;
         triggerCrash("너무 빨랐어요!");
         return;
       }
@@ -2823,7 +3498,8 @@ window.OD_FIREBASE_CONFIG = {
       state.lastJudge = judgment === "good" ? (signedDiff < 0 ? "fast" : "slow") : judgment;
       state.totalJudged++;
       state.accuracySum += accPoints;
-      state.combo++;
+      const prevCombo = state.combo, prevFever = state.feverLevel;
+      if (judgment === "good") state.combo = 0; else state.combo++;   // 빠름/느림(빗나감)은 콤보 끊김
       state.tilesCleared++;
 
       // 최고 기록 갱신 (자동 연주 비활성화 시에만 저장)
@@ -2831,6 +3507,12 @@ window.OD_FIREBASE_CONFIG = {
         if (state.tilesCleared > state.rankedBest) {
           state.rankedBest = state.tilesCleared;
           state.isNewRecord = true;
+        }
+      } else if (state.mode === "daily") {
+        if (state.tilesCleared > state.dailyBest) {
+          state.dailyBest = state.tilesCleared;
+          state.isNewRecord = true;
+          lsSet(DAILY_LOCAL_PREFIX + state.dailyKey, String(state.dailyBest));
         }
       } else if (state.mode === "endless" && !state.autoPlay && state.tilesCleared > state.bestScore) {
         state.bestScore = state.tilesCleared;
@@ -2856,6 +3538,7 @@ window.OD_FIREBASE_CONFIG = {
       const wy = nextTile.y * TILE_STEP;
       spawnHitParticles(wx, wy, color, nextTile.type);
       spawnFloatingLabel(wx, wy - 28, label, color);
+      onComboChanged(prevCombo, prevFever, wx, wy);
       audio.playTileHit(judgment, nextTile.type, state.tilesCleared);
       state.beatPulse = 1.0;
 
@@ -2925,12 +3608,15 @@ window.OD_FIREBASE_CONFIG = {
     function triggerCrash(reason) {
       if (state.phase === "gameover") return;
       state.phase = "gameover";
+      renderItemBadge();
       state.failReason = reason;
       state.shakeTimer = 0.42;
       state.shakeMag = 13;
 
       audio.playCrash();
+      state.combo = 0; setFeverLevel(0);   // 콤보가 끊기면 피버 해제
       if (state.mode === "ranked") submitRankedScore();
+      if (state.mode === "daily") submitDailyScore();
       if (state.mode === "accuracy") submitAccuracyScore();
       awardRunCoins();
 
@@ -3161,7 +3847,8 @@ window.OD_FIREBASE_CONFIG = {
       emoji:     { dur: 2.5, modalMs: 2400 },
       flameice:  { dur: 2.5, modalMs: 2350 },
       dinoegg:   { dur: 2.6, modalMs: 2500 },
-      teacher:   { dur: 2.9, modalMs: 2800 }
+      teacher:   { dur: 2.9, modalMs: 2800 },
+      ballgame:  { dur: 3.2, modalMs: 3000 }
     };
     const easeOutBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
     const easeInQuad = (t) => t * t;
@@ -3178,6 +3865,16 @@ window.OD_FIREBASE_CONFIG = {
         ]
       };
       if (kind === "halloween") state.death.variant = Math.random() < 0.5 ? "pumpkin" : "ghost";   // 호박 / 유령 50:50
+      if (kind === "ballgame") {
+        // 죽을 때 돌고 있던(궤도) 공이 무엇이냐에 따라 장면이 달라짐: 불=축구공, 얼음=농구공
+        const fireOrbits = state.pivotPlanet === "ice";
+        const pa = fireOrbits ? firePos : icePos, pb = fireOrbits ? icePos : firePos;
+        state.death.scene = fireOrbits ? "soccer" : "basket";
+        state.death.pa = { x: pa.x, y: pa.y };
+        state.death.pb = { x: pb.x, y: pb.y };
+        state.death.s = pa.x <= pb.x ? 1 : -1;     // 선수는 죽은 공의 반대쪽에서 달려옴
+        state.death.ev = {};
+      }
       if (kind === "flameice") {
         state.death.fp = { x: firePos.x, y: firePos.y };
         state.death.ip = { x: icePos.x, y: icePos.y };
@@ -3191,6 +3888,7 @@ window.OD_FIREBASE_CONFIG = {
       if (!d || d.runId !== state.runId) { state.death = null; return; }
       d.t += dt;
       if (d.kind === "flameice") { updateSpiritFight(d); return; }
+      if (d.kind === "ballgame") { updateBallScene(d); return; }
       for (const pt of d.pts) {
         if (d.kind === "xmas") {
           // 쿵! 쓰러지는 순간 눈먼지
@@ -3545,12 +4243,208 @@ window.OD_FIREBASE_CONFIG = {
       const d = state.death;
       if (!d || d.runId !== state.runId) return;
       if (d.kind === "flameice") { drawSpiritFight(d); return; }
+      if (d.kind === "ballgame") { drawBallScene(d); return; }
       for (const pt of d.pts) {
         if (d.kind === "xmas") drawXmasTree(pt, d.t);
         else if (d.kind === "halloween") (d.variant === "ghost" ? drawGhostBurst : drawPumpkinBurst)(pt, d.t);
         else if (d.kind === "emoji") drawEmojiSick(pt, d.t);
         else if (d.kind === "dinoegg") drawDinoHatch(pt, d.t);
         else if (d.kind === "teacher") drawTeacherDeath(pt, d.t);
+      }
+    }
+
+    // ================= ⚽🏀 선수 등장 장면 =================
+    const ATHLETE_KITS = {
+      soccer: { shirt: "#2563eb", trim: "#ffffff", shorts: "#f8fafc", skin: "#fcd5b0", hair: "#3b2a1a", scale: 1.0, band: null },
+      basket: { shirt: "#dc2626", trim: "#fbbf24", shorts: "#b91c1c", skin: "#c68642", hair: "#1f1410", scale: 1.12, band: "#fbbf24" }
+    };
+    function athleteLimb(g, pts, w, col) {
+      g.lineCap = "round"; g.lineJoin = "round";
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.strokeStyle = "#111827"; g.lineWidth = w + 2; g.stroke();
+      g.strokeStyle = col; g.lineWidth = w; g.stroke();
+    }
+    function drawThumbUp(g, x, y, S, f) {
+      g.save(); g.translate(x, y); g.scale(f * S, S);
+      g.fillStyle = "#fcd5b0"; g.strokeStyle = "#111827"; g.lineWidth = 1.3; g.lineJoin = "round";
+      g.beginPath(); g.roundRect(-5, -11, 5.4, 10.5, 2.6); g.fill(); g.stroke();       // 엄지
+      g.beginPath(); g.roundRect(-6.5, -3, 13, 10.5, 3.2); g.fill(); g.stroke();        // 주먹
+      g.beginPath(); g.moveTo(-5.5, 0.6); g.lineTo(6, 0.6); g.moveTo(-5.5, 3.6); g.lineTo(6, 3.6); g.stroke();
+      g.restore();
+    }
+    // 선수를 그림. o: { legs:[[허벅지각,무릎굽힘]x2], arms:[[위팔각,아래팔각]x2], lean, bob, thumb, smile }. 각도는 아래(0)에서 앞(+) 방향
+    function drawAthlete(g, x, gy, f, kit, o) {
+      const L = 11, TAU = Math.PI * 2, sc = kit.scale;
+      let reach = 0;
+      for (const lg of o.legs) reach = Math.max(reach, Math.cos(lg[0]) * L + Math.cos(lg[0] - lg[1]) * L);
+      const hipX = x, hipY = gy - reach - (o.bob || 0);
+      g.save();
+      g.translate(x, gy); g.scale(sc, sc); g.translate(-x, -gy);
+      g.fillStyle = "rgba(0,0,0,0.25)"; g.beginPath(); g.ellipse(x, gy + 1, 15, 3.5, 0, 0, TAU); g.fill();
+      for (const lg of o.legs) {
+        const a = lg[0], b = lg[0] - lg[1];
+        const kx = hipX + f * Math.sin(a) * L, ky = hipY + Math.cos(a) * L;
+        const ax = kx + f * Math.sin(b) * L, ay = ky + Math.cos(b) * L;
+        athleteLimb(g, [[hipX, hipY], [kx, ky], [ax, ay]], 5, kit.skin);
+        athleteLimb(g, [[hipX, hipY], [hipX + (kx - hipX) * 0.64, hipY + (ky - hipY) * 0.64]], 6.6, kit.shorts);
+        g.fillStyle = "#111827"; g.beginPath(); g.ellipse(ax + f * 2.4, ay + 1, 4.6, 2.6, 0, 0, TAU); g.fill();
+      }
+      const lean = o.lean || 0, TL = 17;
+      const shX = hipX + f * Math.sin(lean) * TL, shY = hipY - Math.cos(lean) * TL;
+      const hands = [];
+      const arm = (ar, draw) => {
+        const ex = shX + f * Math.sin(ar[0]) * 8, ey = shY + 2 + Math.cos(ar[0]) * 8;
+        const hx2 = ex + f * Math.sin(ar[1]) * 8, hy2 = ey + Math.cos(ar[1]) * 8;
+        if (draw) {
+          athleteLimb(g, [[shX, shY + 2], [ex, ey], [hx2, hy2]], 4.4, kit.skin);
+          athleteLimb(g, [[shX, shY + 2], [shX + (ex - shX) * 0.7, shY + 2 + (ey - shY - 2) * 0.7]], 5.8, kit.shirt);
+          g.fillStyle = kit.skin; g.strokeStyle = "#111827"; g.lineWidth = 1.2;
+          g.beginPath(); g.arc(hx2, hy2, 2.7, 0, TAU); g.fill(); g.stroke();
+        }
+        return [hx2, hy2];
+      };
+      hands[0] = arm(o.arms[0], true);                     // 뒤쪽 팔
+      athleteLimb(g, [[hipX, hipY], [shX, shY]], 11, kit.shirt);
+      g.fillStyle = kit.trim; g.beginPath(); g.arc(shX, shY + 1, 3.4, 0, TAU); g.fill();
+      athleteLimb(g, [[hipX, hipY - 2], [hipX + f * Math.sin(lean) * 3, hipY - 2 - Math.cos(lean) * 3]], 11.4, kit.shorts);
+      const hdX = shX + f * Math.sin(lean) * 9, hdY = shY - Math.cos(lean) * 9;
+      g.fillStyle = kit.skin; g.strokeStyle = "#111827"; g.lineWidth = 1.4;
+      g.beginPath(); g.arc(hdX, hdY, 7.4, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = kit.hair; g.beginPath(); g.arc(hdX, hdY, 7.5, Math.PI * 1.02, Math.PI * 1.98); g.closePath(); g.fill();
+      if (kit.band) { g.strokeStyle = kit.band; g.lineWidth = 2; g.beginPath(); g.moveTo(hdX - 7, hdY - 2.6); g.lineTo(hdX + 7, hdY - 2.6); g.stroke(); }
+      g.fillStyle = "#111827"; g.beginPath(); g.arc(hdX + f * 3, hdY - 0.2, 1.2, 0, TAU); g.fill();
+      g.strokeStyle = "#7c2d12"; g.lineWidth = 1.2; g.beginPath();
+      g.arc(hdX + f * 2.4, hdY + (o.smile ? 1.6 : 2.4), o.smile ? 3.2 : 2.2, 0.12 * Math.PI, 0.88 * Math.PI); g.stroke();
+      hands[1] = arm(o.arms[1], true);                     // 앞쪽 팔
+      if (o.thumb > 0) drawThumbUp(g, hands[1][0] + f * 1, hands[1][1] - 5, 0.55 + 0.9 * easeOutBack(Math.min(1, o.thumb)), f);
+      g.restore();
+      const W = (p) => [x + (p[0] - x) * sc, gy + (p[1] - gy) * sc];
+      return { hands: [W(hands[0]), W(hands[1])] };
+    }
+
+    function updateBallScene(d) {
+      const t = d.t, R = PLANET_RADIUS;
+      if (d.scene === "soccer" && !d.ev.hit && t >= 1.05) {
+        d.ev.hit = true;
+        state.shakeTimer = 0.2; state.shakeMag = 8;
+        state.ripples.push({ x: d.pb.x, y: d.pb.y, r: 8, maxR: 90, alpha: 1, color: "#ffffff" });
+        spawnFloatingLabel(d.pb.x, d.pb.y - 52, "뻥!", "#fde047");
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 180;
+          state.particles.push({ x: d.pb.x, y: d.pb.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, gravity: 300, drag: 1.0, r: 2 + Math.random() * 2.5, alpha: 1, decay: 1.6, color: i % 2 ? "#ffffff" : "#fde047" });
+        }
+      }
+      if (d.scene === "basket" && !d.ev.thr && t >= 1.45) {
+        d.ev.thr = true;
+        state.shakeTimer = 0.1; state.shakeMag = 4;
+        spawnFloatingLabel(d.pb.x, d.pb.y - 70, "슛!", "#fb923c");
+      }
+      if (!d.ev.thumb && t >= 1.9) {
+        d.ev.thumb = true;
+        spawnFloatingLabel(d.pa.x + d.s * 40, d.pa.y - 66, "따봉!", "#fde047");
+      }
+    }
+
+    function drawBallScene(d) {
+      const t = d.t, R = PLANET_RADIUS, s = d.s, f = -s, TAU = Math.PI * 2;
+      const soccer = d.scene === "soccer";
+      const kit = ATHLETE_KITS[d.scene], pa = d.pa, pb = d.pb;
+      const gy = pb.y + R;
+      const standX = pb.x + s * (R + (soccer ? 17 : 15));
+      const startX = pb.x + s * 240;
+      const rt = Math.min(1, t / 0.8);
+      const ax = startX + (standX - startX) * (1 - Math.pow(1 - rt, 2));
+      const running = t < 0.8;
+      const ph = t * 19;
+      const ease = (v) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 2);
+      const lerp = (a, b, v) => a + (b - a) * v;
+      const idleLegs = [[0.06, 0.1], [-0.08, 0.1]], idleArms = [[0.08, 0.3], [0.12, 0.3]];
+      let legs = idleLegs, arms = idleArms, lean = 0, bob = 0, thumb = 0, smile = false;
+      let held = { lf: 0, throwPhase: false };   // 선수 손에 들린 공 계산용
+
+      if (running) {
+        legs = [[Math.sin(ph) * 0.9, 0.35 + 0.7 * Math.max(0, -Math.cos(ph))], [Math.sin(ph + Math.PI) * 0.9, 0.35 + 0.7 * Math.max(0, Math.cos(ph))]];
+        arms = [[-Math.sin(ph) * 0.8, -Math.sin(ph) * 0.8 + 1.0], [Math.sin(ph) * 0.8, Math.sin(ph) * 0.8 + 1.0]];
+        lean = 0.2; bob = Math.abs(Math.sin(ph)) * 2;
+      } else if (soccer) {
+        // 뻥! 차기: 뒤로 젖혔다가 휘두르고, 따봉
+        let a1 = -0.1, k1 = 0.1;
+        if (t < 0.95) { const m = (t - 0.8) / 0.15; a1 = lerp(-0.1, -1.0, m); k1 = lerp(0.1, 0.9, m); lean = -0.12 * m; }
+        else if (t < 1.05) { const m = (t - 0.95) / 0.1; a1 = lerp(-1.0, 1.55, m * m); k1 = lerp(0.9, 0.1, m); lean = lerp(-0.12, 0.18, m); }
+        else { const m = ease((t - 1.1) / 0.4); a1 = lerp(1.5, 0.1, m); k1 = 0.1; lean = lerp(0.18, 0, m); }
+        legs = [[-0.12, 0.2], [a1, k1]];
+        arms = [[lean > 0 ? 0.7 : -0.4, 0.9], [lean > 0 ? -0.6 : 0.3, 0.2]];
+        if (t >= 1.4) {
+          const m = ease((t - 1.4) / 0.25);
+          arms = [[0.1, 0.4], [lerp(0.3, 2.3, m), lerp(0.3, 2.9, m)]];
+          thumb = m; smile = true;
+        }
+      } else {
+        // 농구: 쪼그려 공을 집어 → 번쩍 들고 → 던지기 → 따봉
+        let c = 0, uA = 0.9, wA = 1.4, lf = 0;
+        if (t < 1.05) { c = ease((t - 0.8) / 0.25); uA = lerp(0.3, 0.9, c); wA = uA + 0.5 * c; }
+        else if (t < 1.3) { const m = (t - 1.05) / 0.25; c = 1 - ease(m); uA = lerp(0.9, 2.9, ease(m)); wA = uA + 0.1; lf = ease(m); }
+        else if (t < 1.45) { const m = (t - 1.3) / 0.15; c = 0; uA = lerp(2.9, 1.7, m * m); wA = uA - 0.05; lf = 1; }
+        else { const m = ease((t - 1.45) / 0.35); uA = lerp(1.7, 0.2, m); wA = uA + 0.2; c = 0; lf = 1; }
+        legs = [[0.1 + 0.85 * c, 1.5 * c], [-0.05 + 0.9 * c, 1.5 * c]];
+        lean = 0.55 * c;
+        arms = [[uA, wA], [uA, wA]];
+        if (t >= 1.8) {
+          const m = ease((t - 1.8) / 0.25);
+          arms = [[0.1, 0.4], [lerp(0.3, 2.3, m), lerp(0.3, 2.9, m)]];
+          thumb = m; smile = true;
+        }
+        held = { lf, throwPhase: t >= 1.3 && t < 1.45 };
+      }
+
+      // ---- 공들 ----
+      // 죽은(궤도) 공: 그 자리에 가만히
+      drawBallOfType(ctx, soccer ? "soccer" : "basket", pa.x, pa.y, R, 0);
+
+      // 선수 (공이 선수보다 앞/뒤에 그려지도록 먼저 선수의 손 위치를 계산)
+      ctx.save();
+      const tmp = drawAthlete(ctx, ax, gy, f, kit, { legs, arms, lean, bob, thumb, smile });
+      ctx.restore();
+
+      // 상대 공: pb (차이는 공 — 농구공 / 던지는 공 — 축구공)
+      const bType = soccer ? "basket" : "soccer";
+      if (soccer) {
+        if (t < 1.05) drawBallOfType(ctx, bType, pb.x, pb.y, R, 0);
+        else {
+          const ft = t - 1.05;
+          const px = pb.x + (-s) * 520 * ft, py = pb.y - 620 * ft + 0.5 * 900 * ft * ft;
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, ft - 0.8) / 0.4);
+          drawBallOfType(ctx, bType, px, py, R, ft * 16 * (-s));
+          ctx.restore();
+        }
+      } else {
+        const hp = tmp.hands[1];
+        const lf = held.lf;
+        const off = [f * R * (held.throwPhase ? 0.5 : lerp(0.55, 0.1, lf)), -R * lerp(0.1, 0.85, lf)];
+        const heldPos = [hp[0] + off[0], hp[1] + off[1]];
+        if (t < 0.95) drawBallOfType(ctx, bType, pb.x, pb.y, R, 0);
+        else if (t < 1.45) {
+          const m = ease((t - 0.95) / 0.15);
+          drawBallOfType(ctx, bType, lerp(pb.x, heldPos[0], m), lerp(pb.y, heldPos[1], m), R, 0);
+        } else {
+          const ft = t - 1.45;
+          const rel = d.rel || (d.rel = { x: heldPos[0], y: heldPos[1] });
+          const px = rel.x + (-s) * 480 * ft, py = rel.y - 520 * ft + 0.5 * 900 * ft * ft;
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, ft - 0.8) / 0.4);
+          drawBallOfType(ctx, bType, px, py, R, ft * 14 * (-s));
+          ctx.restore();
+        }
+      }
+
+      // 따봉 날리기: 큰 엄지가 손에서 떠올라 커지며 사라짐
+      if (t >= 2.1) {
+        const m = t - 2.1;
+        const hp = tmp.hands[1];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - m / 0.85);
+        drawThumbUp(ctx, hp[0] + f * 6, hp[1] - 14 - m * 70, 1.5 + m * 3.2, f);
+        ctx.restore();
       }
     }
 
@@ -3955,6 +4849,24 @@ window.OD_FIREBASE_CONFIG = {
         recordTrails();
       }
 
+      // 2-b) 부활 카운트다운 (3, 2, 1 → 박자 시작)
+      if (state.phase === "revive") {
+        state.reviveT -= dt;
+        const n = Math.max(1, Math.ceil(state.reviveT));
+        if (state.reviveT > 0 && n !== state.reviveCue) {
+          state.reviveCue = n;
+          state.beatPulse = 0.85;
+          audio.playCountdownBeat(4 - n);   // 3→1번 음, 2→2번 음, 1→3번 음
+        }
+        if (state.reviveT <= 0) {
+          state.phase = "playing";
+          state.travelAngle = 0;
+          state.beatPulse = 0.95;
+          audio.playCountdownBeat(4);
+          spawnFloatingLabel(getCurrentTile().x * TILE_STEP, getCurrentTile().y * TILE_STEP - 40, "GO!", "#34d399");
+        }
+      }
+
       // 3) 본 게임 진행 중
       if (state.phase === "playing") {
         state.travelAngle += omega * dt;
@@ -3962,15 +4874,16 @@ window.OD_FIREBASE_CONFIG = {
         const hitWindow = getHitWindowRad(omega);
 
         recordTrails();
+        feverSparks(dt);
 
-        if (state.autoPlay && !isRankedLike()) {
+        if (state.autoPlay && !isAutoLocked()) {
           if (state.travelAngle >= targetTravel) {
             const overshoot = state.travelAngle - targetTravel;
             commitTileHit(true, overshoot);
           }
         } else {
           if (effTravelAngle(omega) > targetTravel + hitWindow) {
-            triggerCrash("너무 늦었어요!");
+            if (!tryShieldSave()) triggerCrash("너무 늦었어요!");
           }
         }
       }
@@ -3996,8 +4909,9 @@ window.OD_FIREBASE_CONFIG = {
       state.fireTrail.push({ x: firePos.x, y: firePos.y, alpha: 0.88 });
       state.iceTrail.push({ x: icePos.x, y: icePos.y, alpha: 0.88 });
 
-      if (state.fireTrail.length > 20) state.fireTrail.shift();
-      if (state.iceTrail.length > 20) state.iceTrail.shift();
+      const maxTrail = state.feverLevel ? 34 : 20;   // 피버 중엔 궤적이 더 길게
+      while (state.fireTrail.length > maxTrail) state.fireTrail.shift();
+      while (state.iceTrail.length > maxTrail) state.iceTrail.shift();
     }
 
     function updateParticles(dt) {
@@ -4036,16 +4950,182 @@ window.OD_FIREBASE_CONFIG = {
       }
     }
 
+    // ================= 🔥 콤보 피버 =================
+    let feverUiKey = "", feverFrameOn = false;
+    function setFeverLevel(lv) {
+      state.feverLevel = lv;
+      document.body.classList.toggle("fever1", lv === 1);
+      document.body.classList.toggle("fever2", lv === 2);
+      updateFeverUI();
+    }
+    function updateFeverUI() {
+      const lv = state.feverLevel, c = state.combo;
+      const live = state.phase === "playing" || state.phase === "countdown";
+      const show = live && (lv > 0 || c >= 5);
+      const key = (show ? "1" : "0") + lv + ":" + c;
+      if (key === feverUiKey) return;
+      feverUiKey = key;
+      feverBadge.classList.toggle("hidden", !show);
+      feverLabel.className = lv === 2 ? "lv2" : lv === 1 ? "lv1" : "";
+      feverLabel.textContent = lv === 2 ? "🌈 SUPER FEVER!!" : lv === 1 ? "🔥 FEVER!" : "";
+      feverComboEl.textContent = "COMBO " + c + (lv === 0 && c >= 5 ? " · " + FEVER_LV1 + "콤보에서 FEVER!" : "");
+    }
+    function onComboChanged(prevCombo, prevLv, wx, wy) {
+      const lv = state.combo >= FEVER_LV2 ? 2 : state.combo >= FEVER_LV1 ? 1 : 0;
+      if (lv !== prevLv) setFeverLevel(lv); else updateFeverUI();
+      if (lv > prevLv) {
+        const col = lv === 2 ? "#f472b6" : "#fb923c";
+        spawnFloatingLabel(wx, wy - 84, lv === 2 ? "🌈 SUPER FEVER!!" : "🔥 FEVER!", col);
+        state.beatPulse = Math.max(state.beatPulse, 1.3);
+        state.ripples.push({ x: wx, y: wy, r: 16, maxR: lv === 2 ? 170 : 130, alpha: 1, color: col });
+        if (lv === 2) { state.shakeTimer = 0.18; state.shakeMag = 5; }
+      } else if (lv < prevLv || (state.combo === 0 && prevCombo >= 10)) {
+        spawnFloatingLabel(wx, wy - 84, "콤보 끊김", "#94a3b8");
+      }
+    }
+    function applyFeverFrame() {
+      if (state.feverLevel > 0) {
+        const b = state.beatPulse;
+        feverBgEl.style.opacity = (0.6 + 0.4 * Math.min(1, b)).toFixed(3);
+        feverBgEl.style.transform = "scale(" + (1 + b * 0.05).toFixed(3) + ")";
+        feverGlowEl.style.opacity = (0.55 + 0.45 * Math.min(1, b)).toFixed(3);
+        feverFrameOn = true;
+      } else if (feverFrameOn) {
+        feverBgEl.style.opacity = "0"; feverGlowEl.style.opacity = "0";
+        feverFrameOn = false;
+      }
+    }
+    function feverSparks(dt) {
+      const lv = state.feverLevel;
+      if (!lv) return;
+      state.feverFx = (state.feverFx || 0) + dt;
+      if (state.feverFx < 0.05) return;
+      state.feverFx = 0;
+      const { firePos, icePos } = getPlanetPositions();
+      for (const p of [firePos, icePos]) {
+        const color = lv === 2 ? "hsl(" + ((Math.random() * 360) | 0) + ",95%,62%)" : ["#fde047", "#fb923c", "#ef4444"][(Math.random() * 3) | 0];
+        state.particles.push({
+          x: p.x + (Math.random() - 0.5) * 8, y: p.y + (Math.random() - 0.5) * 8,
+          vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 50, gravity: -20, drag: 1.2,
+          r: 1.8 + Math.random() * 2.2, alpha: 0.95, decay: 2.1 + Math.random(), color
+        });
+      }
+    }
+
+    // ================= 💖 코인 부활 =================
+    function canReviveHere() {
+      return !state.reviveUsed && REVIVE_MODES.indexOf(state.mode) >= 0 && !state.autoUsed && !state.cleared;
+    }
+    function updateReviveButton() {
+      const btn = document.getElementById("btnRevive");
+      if (!btn) return;
+      if (state.phase !== "gameover" || !canReviveHere()) { btn.classList.add("hidden"); return; }
+      btn.classList.remove("hidden");
+      const have = displayCoins(), ok = have >= REVIVE_COST;
+      btn.disabled = !ok;
+      btn.textContent = ok ? "💖 부활하기 (" + REVIVE_COST.toLocaleString() + " 코인)"
+        : "💖 부활하기 (" + REVIVE_COST.toLocaleString() + " 코인) · 코인 부족 (보유 " + have.toLocaleString() + ")";
+    }
+    async function spendCoins(amount) {
+      if (isDev()) return { ok: true };   // 개발자 계정은 코인이 차감되지 않음
+      const uid = walletUid();
+      if (!uid) {
+        if (wallet.coins < amount) return { ok: false, msg: "코인이 부족해요." };
+        wallet.coins -= amount;
+        saveGuestWallet();
+        refreshWalletUI();
+        return { ok: true };
+      }
+      return walletExclusive(async () => {
+        const db = getRankDb();
+        if (!db) return { ok: false, msg: "서버에 연결할 수 없어요." };
+        try {
+          await flushPending(uid);   // 아직 못 보낸 코인을 먼저 반영
+          const res = await db.ref(USERS_PATH + "/" + uid).transaction((cur) => {
+            if (cur === null) return null;
+            const c = Number(cur.coins) || 0;
+            if (c < amount) return;   // 코인 부족 → 중단
+            return Object.assign({}, cur, { coins: c - amount });
+          });
+          if (!res.committed) return { ok: false, msg: "코인이 부족하거나 처리하지 못했어요." };
+          const v = res.snapshot.val() || {};
+          if (walletUid() === uid) wallet.coins = Number(v.coins) || 0;
+          refreshWalletUI();
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, msg: "부활 처리 실패 (" + ((e && e.code) || (e && e.message) || "오류") + ")" };
+        }
+      });
+    }
+    let reviveBusy = false;
+    async function reviveRun() {
+      if (reviveBusy || state.phase !== "gameover" || !canReviveHere()) return;
+      if (displayCoins() < REVIVE_COST) { updateReviveButton(); return; }
+      reviveBusy = true;
+      btnRevive.disabled = true;
+      const rid = state.runId;
+      let r;
+      try { r = await spendCoins(REVIVE_COST); } catch (e) { r = { ok: false, msg: "부활 처리 실패" }; }
+      reviveBusy = false;
+      if (rid !== state.runId || state.phase !== "gameover") {   // 처리 중 다시 시작했다면 코인 환불
+        if (r && r.ok) { try { await addCoins(REVIVE_COST); } catch (_) {} }
+        return;
+      }
+      if (!r || !r.ok) { toast((r && r.msg) || "부활하지 못했어요."); updateReviveButton(); return; }
+      startRevive();
+    }
+    function startRevive() {
+      state.reviveUsed = true;                 // 한 판에 1회만
+      state.death = null;
+      state.combo = 0; setFeverLevel(0);
+      state.failReason = "";
+      state.coinsAwarded = false; state.coinText = "";   // 다음 게임 오버 때 새로 늘어난 타일만 코인 지급 (paidTiles 유지)
+      state.rankSubmitted = false;
+      state.fireTrail = []; state.iceTrail = [];
+      state.particles = []; state.ripples = []; state.floatTexts = [];
+      state.shakeTimer = 0;
+      state.travelAngle = 0;                   // 직전에 착지한 타일에서 다시 출발
+      state.phase = "revive";
+      state.reviveT = 3; state.reviveCue = 0;
+      modalOverlay.classList.add("hidden");
+      updateReviveButton();
+      applyModeUI();
+      updateHUD();
+    }
+    function drawReviveText() {
+      const n = Math.max(1, Math.ceil(state.reviveT));
+      const f = state.reviveT - Math.floor(state.reviveT);   // 1초 안에서 1 → 0
+      const pop = 1 + Math.min(1, f) * 0.35;
+      const color = n === 3 ? "#fb923c" : n === 2 ? "#fbbf24" : "#34d399";
+      ctx.save();
+      ctx.translate(viewW * 0.5, viewH * 0.27);
+      ctx.textAlign = "center";
+      ctx.lineJoin = "round";
+      ctx.font = "900 20px 'Noto Sans KR', 'Inter', sans-serif";
+      ctx.lineWidth = 5; ctx.strokeStyle = "rgba(0,0,0,0.6)";
+      ctx.strokeText("💖 부활! 박자에 맞춰 이어갑니다", 0, -96);
+      ctx.fillStyle = "#f9a8d4"; ctx.fillText("💖 부활! 박자에 맞춰 이어갑니다", 0, -96);
+      ctx.scale(pop, pop);
+      ctx.font = "900 76px 'Noto Sans KR', 'Inter', sans-serif";
+      ctx.lineWidth = 8; ctx.strokeStyle = "rgba(0,0,0,0.6)";
+      ctx.strokeText(String(n), 0, 0);
+      ctx.fillStyle = color; ctx.fillText(String(n), 0, 0);
+      ctx.restore();
+    }
+
     // ---- 성능: 배경 그라데이션은 CSS 레이어(#bgLayer)가 담당. 캔버스는 투명하게 지우기만 함 ----
     const bgLayer = document.getElementById("bgLayer");
     let lastTint = "";
     function drawBackground() {
-      if (state.bgTint !== lastTint) {
-        lastTint = state.bgTint;
-        bgLayer.style.background =
-          `radial-gradient(circle at 50% 50%, ${lastTint} 0px, #090d16 calc(max(100vw, 100vh) * 0.48), #04060b calc(max(100vw, 100vh) * 0.8))`;
+      const bgKey = state.bgTint + "|" + (activeTheme ? activeTheme.id : "");
+      if (bgKey !== lastTint) {
+        lastTint = bgKey;
+        bgLayer.style.background = activeTheme
+          ? activeTheme.bg
+          : `radial-gradient(circle at 50% 50%, ${state.bgTint} 0px, #090d16 calc(max(100vw, 100vh) * 0.48), #04060b calc(max(100vw, 100vh) * 0.8))`;
       }
       ctx.clearRect(0, 0, viewW, viewH);
+      applyFeverFrame();
     }
 
     // ---- 성능: 별은 밝기 4단계로 묶어서 한 번에 채우기 ----
@@ -4078,7 +5158,8 @@ window.OD_FIREBASE_CONFIG = {
 
     function render() {
       drawBackground();
-      drawStars();
+      if (activeTheme && activeTheme.noStars) drawThemeOverlay();
+      else { drawStars(); drawThemeOverlay(); }
 
       // 3) 월드 좌표 변환
       ctx.save();
@@ -4123,6 +5204,7 @@ window.OD_FIREBASE_CONFIG = {
 
       if (state.phase !== "gameover" || state.cleared) {
         drawPlanets();
+        drawShieldBubble();
       }
 
       for (const p of state.particles) {
@@ -4163,7 +5245,9 @@ window.OD_FIREBASE_CONFIG = {
       ctx.restore();
 
       // 4) 카운트다운 대형 중앙 텍스트 ("1", "2", "3", "4")
-      if (state.phase === "countdown" || (state.phase === "playing" && state.tilesCleared === 0 && state.travelAngle < Math.PI * 0.65)) {
+      if (state.phase === "revive") {
+        drawReviveText();
+      } else if (state.phase === "countdown" || (state.phase === "playing" && state.tilesCleared === 0 && state.travelAngle < Math.PI * 0.65)) {
         drawCountdownText();
       }
     }
@@ -4178,7 +5262,7 @@ window.OD_FIREBASE_CONFIG = {
       const endY = Math.ceil((state.camY + halfH) / gridStep) * gridStep;
 
       ctx.save();
-      ctx.strokeStyle = `rgba(148, 163, 184, ${0.035 + state.beatPulse * 0.025})`;
+      ctx.strokeStyle = activeTheme ? activeTheme.grid : `rgba(148, 163, 184, ${0.035 + state.beatPulse * 0.025})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = startX; x <= endX; x += gridStep) {
@@ -4206,14 +5290,16 @@ window.OD_FIREBASE_CONFIG = {
       }
       if (!segVis.length) return;
 
+      const th = activeTheme;
       ctx.save();
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
+      ctx.lineCap = th && th.sq ? "square" : "round";
+      ctx.lineJoin = th && th.sq ? "miter" : "round";
 
       // 1) 바깥 테두리 (지나감 / 아직)을 각각 한 번에
       ctx.lineWidth = 34;
       for (let pass = 0; pass < 2; pass++) {
-        ctx.strokeStyle = pass === 0 ? "rgba(148, 163, 184, 0.20)" : "rgba(56, 189, 248, 0.25)";
+        ctx.strokeStyle = th ? (pass === 0 ? th.connOut : th.connOutPassed) : (pass === 0 ? "rgba(148, 163, 184, 0.20)" : "rgba(56, 189, 248, 0.25)");
+        if (th && th.glow) { ctx.shadowColor = pass === 0 ? th.tile.glow : th.tile.passedGlow; ctx.shadowBlur = 10; } else ctx.shadowBlur = 0;
         ctx.beginPath();
         for (const i of segVis) {
           if (!!tiles[i + 1].passed !== (pass === 1)) continue;
@@ -4224,7 +5310,8 @@ window.OD_FIREBASE_CONFIG = {
       }
 
       // 2) 안쪽 어두운 면을 한 번에
-      ctx.strokeStyle = "rgba(13, 18, 33, 0.92)";
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = th ? th.connIn : "rgba(13, 18, 33, 0.92)";
       ctx.lineWidth = 27;
       ctx.beginPath();
       for (const i of segVis) {
@@ -4248,6 +5335,8 @@ window.OD_FIREBASE_CONFIG = {
     }
     const TILE_BOX_PATH = makeBoxPath(21, 10);
     const TILE_RING_PATH = makeBoxPath(26, 13);
+    const TILE_BOX_SQ = makeBoxPath(21, 0);    // 레트로 테마용 각진 타일
+    const TILE_RING_SQ = makeBoxPath(26, 0);
 
     // 화염과 아이스 스킨: 지나간 칸에 남는 탄 자국 / 서리 (6가지 변형을 한 번만 그려 재사용)
     const tileMarkSprites = {};
@@ -4277,6 +5366,44 @@ window.OD_FIREBASE_CONFIG = {
         g.fillStyle = "#d9f99d";
       }
       return (dinoFootCache[flip] = c);
+    }
+
+    // 🔥 타오르는 불꽃 애니메이션 프레임 (한 번만 그려 두고 프레임을 돌려가며 재사용)
+    const FLAME_FRAMES = 8;
+    const flameFrames = [];
+    function getFlameFrame(j) {
+      if (flameFrames[j]) return flameFrames[j];
+      const S = 2, W = 48, H = 64;
+      const c = document.createElement("canvas");
+      c.width = W * S; c.height = H * S;
+      const g = c.getContext("2d");
+      g.scale(S, S);
+      const ph = (j / FLAME_FRAMES) * Math.PI * 2;
+      const base = 58;
+      // 바닥 불빛
+      const bg = g.createRadialGradient(W / 2, base, 0, W / 2, base, 26);
+      bg.addColorStop(0, "rgba(251,146,60,0.55)"); bg.addColorStop(1, "rgba(251,146,60,0)");
+      g.fillStyle = bg; g.beginPath(); g.ellipse(W / 2, base, 26, 12, 0, 0, Math.PI * 2); g.fill();
+      const tongues = [[-13, 26, 5.5], [-5, 40, 7], [4, 34, 6.5], [12, 24, 5]];
+      tongues.forEach((tg, i) => {
+        const h = tg[1] * (0.78 + 0.26 * Math.sin(ph + i * 1.9));
+        const sway = Math.sin(ph + i * 1.3) * 3.2;
+        const cx = W / 2 + tg[0], w = tg[2];
+        const draw = (hh, ww, col0, col1) => {
+          const gr = g.createLinearGradient(0, base, 0, base - hh);
+          gr.addColorStop(0, col0); gr.addColorStop(1, col1);
+          g.fillStyle = gr;
+          g.beginPath();
+          g.moveTo(cx - ww, base);
+          g.bezierCurveTo(cx - ww * 1.2, base - hh * 0.45, cx - ww * 0.3 + sway * 0.5, base - hh * 0.7, cx + sway, base - hh);
+          g.bezierCurveTo(cx + ww * 0.3 + sway * 0.5, base - hh * 0.7, cx + ww * 1.2, base - hh * 0.45, cx + ww, base);
+          g.closePath(); g.fill();
+        };
+        draw(h, w, "rgba(234,88,12,0.95)", "rgba(251,146,60,0.7)");
+        draw(h * 0.72, w * 0.68, "rgba(251,191,36,0.95)", "rgba(253,224,71,0.85)");
+        draw(h * 0.42, w * 0.38, "rgba(255,255,255,0.95)", "rgba(254,249,195,0.9)");
+      });
+      return (flameFrames[j] = c);
     }
 
     function getTileMarkSprite(kind, v) {
@@ -4349,7 +5476,7 @@ window.OD_FIREBASE_CONFIG = {
         const cy = t.y * TILE_STEP;
         // 화면 밖 타일은 그리지 않음
         if (cx < cullL || cx > cullR || cy < cullT || cy > cullB) continue;
-        const isNextTarget = i === nextTargetIdx && (state.phase === "playing" || state.phase === "countdown");
+        const isNextTarget = i === nextTargetIdx && (state.phase === "playing" || state.phase === "countdown" || state.phase === "revive");
 
         ctx.save();
         ctx.translate(cx, cy);
@@ -4382,23 +5509,52 @@ window.OD_FIREBASE_CONFIG = {
           }
         }
 
+        // 🎨 타일 테마: 일반/지나간 타일 색 + 글로우 + (레트로) 각진 모양
+        const th = activeTheme;
+        let lw = 2.5, glow = null;
+        if (th) {
+          const skinPassed = t.passed && ((activeSkin.id === "flameice" && t.mark) || activeSkin.id === "dinoegg" || activeSkin.fx === "snow");
+          if (t.type === "normal" && !skinPassed) {
+            if (t.passed) { border = th.tile.passedBorder; fill = th.tile.passedFill; glow = th.tile.passedGlow; }
+            else { border = th.tile.border; fill = th.tile.fill; glow = th.tile.glow; }
+          }
+          if (th.glow && !glow) glow = border;
+          lw = th.tile.lw;
+        }
+        const sq = !!(th && th.sq);
+        if (sq) ctx.rotate(-t.outAngle);   // 레트로: 타일을 회전시키지 않고 픽셀 격자에 맞춤
+
         // 다음 목표 타일 강조 맥동 링
         if (isNextTarget) {
           ctx.strokeStyle = `rgba(251, 191, 36, ${0.45 + pulse * 0.45})`;
           ctx.lineWidth = 3.5;
-          ctx.stroke(TILE_RING_PATH);
+          ctx.stroke(sq ? TILE_RING_SQ : TILE_RING_PATH);
         }
 
         ctx.fillStyle = fill;
         ctx.strokeStyle = border;
-        ctx.lineWidth = 2.5;
-        ctx.fill(TILE_BOX_PATH);
-        ctx.stroke(TILE_BOX_PATH);
+        ctx.lineWidth = lw;
+        if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = th.glow; }
+        const boxPath = sq ? TILE_BOX_SQ : TILE_BOX_PATH;
+        ctx.fill(boxPath);
+        ctx.stroke(boxPath);
+        if (glow) ctx.shadowBlur = 0;
+        if (sq) {   // 8비트 느낌의 입체 테두리 (위·왼쪽 밝게, 아래·오른쪽 어둡게)
+          ctx.fillStyle = "rgba(255,255,255,0.28)";
+          ctx.fillRect(-18, -18, 36, 3); ctx.fillRect(-18, -18, 3, 36);
+          ctx.fillStyle = "rgba(0,0,0,0.35)";
+          ctx.fillRect(-18, 15, 36, 3); ctx.fillRect(15, -18, 3, 36);
+          ctx.rotate(t.outAngle);
+        }
         if (t.mark && activeSkin.id === "flameice") ctx.drawImage(getTileMarkSprite(t.mark, i % 6), -22, -22, 44, 44);
         if (t.foot && activeSkin.id === "dinoegg") ctx.drawImage(getDinoFootSprite(t.foot), -17, -17, 34, 34);
 
         ctx.rotate(-t.outAngle);
         drawTileSymbol(t.type);
+        // 화염과 아이스 스킨: 불이 지나간 칸은 활활 타오름
+        if (t.mark === "fire" && activeSkin.id === "flameice") {
+          ctx.drawImage(getFlameFrame(((performance.now() * 0.012 + i * 3) | 0) % FLAME_FRAMES), -24, -52, 48, 64);
+        }
 
         ctx.restore();
       }
@@ -4406,7 +5562,10 @@ window.OD_FIREBASE_CONFIG = {
 
     function drawTileSymbol(type) {
       if (type === "normal") {
-        ctx.fillStyle = "rgba(226, 232, 240, 0.35)";
+        const th = activeTheme;
+        if (th && th.symbol === "flower") { ctx.drawImage(getFlowerSprite(), -12, -12, 24, 24); return; }
+        if (th && th.symbol === "pixel") { ctx.fillStyle = th.dot; ctx.fillRect(-3, -3, 6, 6); return; }
+        ctx.fillStyle = th ? th.dot : "rgba(226, 232, 240, 0.35)";
         ctx.beginPath();
         ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
         ctx.fill();
@@ -4484,15 +5643,20 @@ window.OD_FIREBASE_CONFIG = {
 
     function drawRibbonTrail(trail, color) {
       if (trail.length < 2) return;
+      const fv = state.feverLevel;
+      const now = performance.now();
       ctx.save();
       ctx.lineCap = "round";
+      if (fv) ctx.globalCompositeOperation = "lighter";   // 피버: 빛나는 가산 합성
       for (let i = 1; i < trail.length; i++) {
         const p0 = trail[i - 1];
         const p1 = trail[i];
         const ratio = i / trail.length;
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = Math.max(0, p1.alpha * ratio * 0.52);
-        ctx.lineWidth = PLANET_RADIUS * 1.32 * ratio;
+        // 슈퍼 피버 = 무지개 궤적, 피버 = 불꽃 궤적
+        ctx.strokeStyle = fv === 2 ? "hsl(" + (((now * 0.22 + i * 17) % 360) | 0) + ",95%,60%)"
+          : fv === 1 ? "hsl(" + ((12 + ratio * 40) | 0) + ",100%," + ((50 + ratio * 14) | 0) + "%)" : color;
+        ctx.globalAlpha = Math.max(0, p1.alpha * ratio * (fv ? 0.85 : 0.52));
+        ctx.lineWidth = PLANET_RADIUS * (fv ? 1.75 : 1.32) * ratio;
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
         ctx.lineTo(p1.x, p1.y);
@@ -4735,6 +5899,8 @@ window.OD_FIREBASE_CONFIG = {
       },
       dinoegg(g, x, y, R, side) { drawEggBody(g, x, y, R, side); },
       teacher(g, x, y, R) { drawTeacherFace(g, x, y, R, "perfect"); },
+      soccer(g, x, y, R) { drawSoccerBall(g, x, y, R, 0); },
+      basketball(g, x, y, R) { drawBasketball(g, x, y, R, 0); },
       flame(g, x, y, R) { drawFlameBall(g, x, y, R, 0.4); },
       icecrystal(g, x, y, R) { drawIceCrystalBall(g, x, y, R, 0.4); },
       // 👻 유령
@@ -4750,6 +5916,57 @@ window.OD_FIREBASE_CONFIG = {
         g.restore();
       }
     };
+
+    // ⚽ 축구공 / 🏀 농구공 (rot: 회전각)
+    function ballPent(g, cx, cy, r, rot) {
+      g.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = rot + (i * Math.PI * 2) / 5;
+        const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath(); g.fill();
+    }
+    function drawSoccerBall(g, x, y, R, rot) {
+      g.save();
+      g.translate(x, y);
+      const gr = g.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R * 1.1);
+      gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.7, "#f1f5f9"); gr.addColorStop(1, "#cbd5e1");
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip();
+      g.rotate(rot || 0);
+      g.fillStyle = "#111827"; g.strokeStyle = "#111827"; g.lineWidth = R * 0.07; g.lineCap = "round";
+      ballPent(g, 0, 0, R * 0.36, -Math.PI / 2);
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        g.beginPath(); g.moveTo(Math.cos(a) * R * 0.36, Math.sin(a) * R * 0.36); g.lineTo(Math.cos(a) * R * 0.66, Math.sin(a) * R * 0.66); g.stroke();
+        ballPent(g, Math.cos(a) * R * 1.0, Math.sin(a) * R * 1.0, R * 0.36, a + Math.PI);
+      }
+      g.restore();
+      g.strokeStyle = "#475569"; g.lineWidth = R * 0.08;
+      g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
+    function drawBasketball(g, x, y, R, rot) {
+      g.save();
+      g.translate(x, y);
+      const gr = g.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R * 1.1);
+      gr.addColorStop(0, "#fdba74"); gr.addColorStop(0.55, "#f97316"); gr.addColorStop(1, "#c2410c");
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip();
+      g.rotate(rot || 0);
+      g.strokeStyle = "#1f1308"; g.lineWidth = R * 0.1; g.lineCap = "round";
+      g.beginPath(); g.moveTo(0, -R); g.lineTo(0, R); g.moveTo(-R, 0); g.lineTo(R, 0); g.stroke();
+      g.beginPath(); g.arc(-R * 1.5, 0, R * 1.12, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(R * 1.5, 0, R * 1.12, 0, Math.PI * 2); g.stroke();
+      g.restore();
+      g.strokeStyle = "#7c2d12"; g.lineWidth = R * 0.09;
+      g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
+    function drawBallOfType(g, type, x, y, R, rot) { (type === "soccer" ? drawSoccerBall : drawBasketball)(g, x, y, R, rot); }
 
     // 😊 노란 선생님 얼굴: mood = perfect(노랑·활짝 웃음) | exact(연두·능글) | fast(주황·당황) | slow(푸른·축 처짐)
     const TEACHER_PAL = {
@@ -4909,6 +6126,13 @@ window.OD_FIREBASE_CONFIG = {
     function drawPlanetSphere(x, y, side, face) {
       if (side.deco === "flame") { drawFlameBall(ctx, x, y, PLANET_RADIUS, performance.now() / 1000); return; }
       if (side.deco === "icecrystal") { drawIceCrystalBall(ctx, x, y, PLANET_RADIUS, performance.now() / 1000); return; }
+      if (side.deco === "soccer" || side.deco === "basketball") {
+        const plain = side._plain || (side._plain = { outer: side.outer, mid: side.mid, core: side.core });
+        const sp = getPlanetSprite(plain);
+        ctx.drawImage(sp.c, x - sp.L / 2, y - sp.L / 2, sp.L, sp.L);
+        drawBallOfType(ctx, side.deco === "soccer" ? "soccer" : "basket", x, y, PLANET_RADIUS, (performance.now() / 420) * (side.deco === "soccer" ? 1 : -1));
+        return;
+      }
       if (side.deco === "teacher") {
         const plain = side._plain || (side._plain = { outer: side.outer, mid: side.mid, core: side.core });
         const sp = getPlanetSprite(plain);
@@ -5034,7 +6258,7 @@ window.OD_FIREBASE_CONFIG = {
     btnAutoPlay.addEventListener("click", (e) => {
       e.stopPropagation();
       btnAutoPlay.blur();
-      if (isRankedLike()) return;   // 점수전/정확도전에서는 자동 연주 불가
+      if (isAutoLocked()) return;   // 점수전/정확도전/일일 챌린지에서는 자동 연주 불가
       state.autoPlay = !state.autoPlay;
       if (state.autoPlay) state.autoUsed = true;   // 이번 판은 코인 지급 제외
 
@@ -5050,6 +6274,15 @@ window.OD_FIREBASE_CONFIG = {
     modeEndless.addEventListener("click", (e) => { e.stopPropagation(); modeEndless.blur(); setMode("endless"); });
     modeRanked.addEventListener("click", (e) => { e.stopPropagation(); modeRanked.blur(); setMode("ranked"); });
     modeAccuracy.addEventListener("click", (e) => { e.stopPropagation(); modeAccuracy.blur(); setMode("accuracy"); });
+    modeDaily.addEventListener("click", (e) => { e.stopPropagation(); modeDaily.blur(); setMode("daily"); });
+    btnRevive.addEventListener("click", (e) => { e.stopPropagation(); btnRevive.blur(); reviveRun(); });
+    document.getElementById("rankTabDaily").addEventListener("click", (e) => { e.stopPropagation(); openLeaderboard("daily"); });
+    // 자정이 지나면 시작 화면의 날짜/맵을 새 날짜로 갱신
+    setInterval(() => {
+      const k = dailyKeyNow();
+      updateDailyLabel();
+      if (state.mode === "daily" && state.phase === "start" && state.dailyKey && k !== state.dailyKey) { resetTrackGenerator(); showStartModal(); }
+    }, 30000);
     document.getElementById("rankTabScore").addEventListener("click", (e) => { e.stopPropagation(); openLeaderboard("score"); });
     document.getElementById("rankTabAcc").addEventListener("click", (e) => { e.stopPropagation(); openLeaderboard("acc"); });
     btnToMenu.addEventListener("click", (e) => { e.stopPropagation(); btnToMenu.blur(); state.phase = "start"; initRun(false); });
@@ -5126,6 +6359,7 @@ window.OD_FIREBASE_CONFIG = {
       initRun(false);
       applyModeUI();
       renderSkinPicker();
+      renderItemPicker();
       if (window.OD && OD.user) onAuthChanged(OD.user);
       requestAnimationFrame(mainLoop);
     };
