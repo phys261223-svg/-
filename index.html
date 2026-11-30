@@ -288,12 +288,15 @@
 
       <!-- 시작 화면: 특수 타일 및 단계 안내 -->
       <div id="startGuide" class="space-y-3 mb-6 text-left">
-        <div id="modeSelect" class="grid grid-cols-2 gap-2 text-center text-xs">
+        <div id="modeSelect" class="grid grid-cols-3 gap-2 text-center text-xs">
           <button id="modeEndless" type="button" class="btn-interactive rounded-2xl p-2.5 border border-slate-700/70 bg-slate-900/80 text-slate-200">
             <div class="font-black text-sm">♾️ 무한 모드</div><div class="text-[11px] text-slate-400 mt-0.5">연습 · 자동 연주 가능</div>
           </button>
           <button id="modeRanked" type="button" class="btn-interactive rounded-2xl p-2.5 border border-slate-700/70 bg-slate-900/80 text-slate-200">
-            <div class="font-black text-sm">🏆 랭킹전</div><div class="text-[11px] text-slate-400 mt-0.5">로그인 · 자동 연주 불가</div>
+            <div class="font-black text-sm">🏆 점수전</div><div class="text-[11px] text-slate-400 mt-0.5">타일 수 · 로그인</div>
+          </button>
+          <button id="modeAccuracy" type="button" class="btn-interactive rounded-2xl p-2.5 border border-slate-700/70 bg-slate-900/80 text-slate-200">
+            <div class="font-black text-sm">🎯 정확도전</div><div class="text-[11px] text-slate-400 mt-0.5">100타일 · 로그인</div>
           </button>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center text-xs">
@@ -389,12 +392,16 @@
   <div id="rankModal" hidden class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#060911]/85">
     <div class="glass-panel max-w-md w-full rounded-3xl p-5 sm:p-6 relative">
       <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-black text-white">🏆 랭킹전 TOP 30</h2>
+        <h2 id="rankTitle" class="text-lg font-black text-white">🏆 점수전 TOP 30</h2>
         <button id="rankClose" type="button" class="btn-interactive px-3 py-1.5 rounded-xl text-sm font-bold text-slate-300 bg-slate-800/80 border border-slate-600/60">닫기</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <button id="rankTabScore" type="button" class="btn-interactive py-1.5 rounded-xl text-sm font-bold border">🏆 점수전</button>
+        <button id="rankTabAcc" type="button" class="btn-interactive py-1.5 rounded-xl text-sm font-bold border">🎯 정확도전</button>
       </div>
       <div id="rankMe" class="hidden mb-3 py-1.5 px-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-xs font-bold text-emerald-300"></div>
       <div id="rankList" class="max-h-[55vh] overflow-y-auto space-y-1.5 pr-1 text-sm"></div>
-      <p class="mt-3 text-[11px] text-slate-500">점수 = 통과한 타일 수 · 자동 연주 기록은 등록되지 않아요.</p>
+      <p id="rankNote" class="mt-3 text-[11px] text-slate-500">점수 = 통과한 타일 수 · 자동 연주 기록은 등록되지 않아요.</p>
     </div>
   </div>
 
@@ -1062,8 +1069,11 @@ window.OD_FIREBASE_CONFIG = {
     const state = {
       phase: "start",          // 'start' | 'countdown' | 'playing' | 'gameover'
       autoPlay: false,
-      mode: "endless",         // 'endless' | 'ranked'
+      mode: "endless",         // 'endless' | 'ranked'(점수전) | 'accuracy'(정확도전)
       rankedBest: 0,
+      accBest: 0,              // 정확도전 내 최고 정확도 (0 = 기록 없음)
+      cleared: false,          // 정확도전 100타일 클리어 여부
+      lastJudge: "perfect",    // 마지막 판정: perfect | exact | fast | slow (표정 스킨용)
       rankStatus: "",
       rankSubmitted: false,
       coinsAwarded: false,
@@ -1132,7 +1142,9 @@ window.OD_FIREBASE_CONFIG = {
     };
 
     // 랭킹전 맵 고정용 시드 난수 (모든 플레이어, 모든 시도에서 동일한 트랙)
-    const RANKED_SEED = 20261126;
+    const RANKED_SEED = 20261126;       // 점수전 맵
+    const ACC_SEED = 20261127;          // 정확도전 맵 (점수전과 다른 맵)
+    const ACC_GOAL = 100;               // 정확도전: 이 타일 수까지 가야 순위에 등록
     function makeSeededRng(seed) {
       let a = seed >>> 0;
       return function () {
@@ -1145,7 +1157,8 @@ window.OD_FIREBASE_CONFIG = {
     let trackRand = Math.random;
 
     function resetTrackGenerator() {
-      trackRand = state.mode === "ranked" ? makeSeededRng(RANKED_SEED) : Math.random;
+      trackRand = state.mode === "ranked" ? makeSeededRng(RANKED_SEED)
+        : state.mode === "accuracy" ? makeSeededRng(ACC_SEED) : Math.random;
       state.tiles = [];
       state.nextTileId = 0;
       trackGen.heading = 0;
@@ -1562,6 +1575,7 @@ window.OD_FIREBASE_CONFIG = {
     const btnToMenu = document.getElementById("btnToMenu");
     const modeEndless = document.getElementById("modeEndless");
     const modeRanked = document.getElementById("modeRanked");
+    const modeAccuracy = document.getElementById("modeAccuracy");
     const modeBadge = document.getElementById("modeBadge");
     const rankSaveStatus = document.getElementById("rankSaveStatus");
     const rankModal = document.getElementById("rankModal");
@@ -1575,7 +1589,10 @@ window.OD_FIREBASE_CONFIG = {
     // --------------------------------------------------------------------------
     // 7-B. 로그인 / 모드 / 랭킹전 (Firebase Auth + Realtime Database)
     // --------------------------------------------------------------------------
-    const RANK_PATH = "adofai_ranking";
+    const RANK_PATH = "adofai_ranking";               // 점수전
+    const ACC_RANK_PATH = "adofai_accuracy_ranking";  // 정확도전
+    const isRankedLike = () => state.mode === "ranked" || state.mode === "accuracy";
+    let rankTab = "score";
 
     function getUser() {
       const A = window.OD && OD.auth;
@@ -1593,7 +1610,7 @@ window.OD_FIREBASE_CONFIG = {
     }
 
     function syncAutoUI() {
-      const locked = state.mode === "ranked";
+      const locked = isRankedLike();
       if (locked) state.autoPlay = false;
       btnAutoPlay.disabled = locked;
       btnAutoPlay.classList.toggle("auto-locked", locked);
@@ -1608,26 +1625,33 @@ window.OD_FIREBASE_CONFIG = {
     }
 
     function applyModeUI() {
-      const ranked = state.mode === "ranked";
-      modeBadge.textContent = ranked ? "🏆 랭킹전" : "무한 모드";
+      const ranked = isRankedLike();
+      const acc = state.mode === "accuracy";
+      modeBadge.textContent = acc ? "🎯 정확도전" : (ranked ? "🏆 점수전" : "무한 모드");
       modeBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full border " +
-        (ranked ? "bg-amber-500/20 text-amber-300 border-amber-400/40" : "bg-white/10 text-slate-200 border-white/10");
-      modeEndless.classList.toggle("active", !ranked);
-      modeRanked.classList.toggle("active", ranked);
-      btnStartRetry.textContent = state.phase === "gameover" ? "다시 도전 (R)" : (ranked ? "랭킹전 시작 (Space)" : "무한 모드 시작 (Space)");
+        (acc ? "bg-cyan-500/20 text-cyan-300 border-cyan-400/40" : ranked ? "bg-amber-500/20 text-amber-300 border-amber-400/40" : "bg-white/10 text-slate-200 border-white/10");
+      modeEndless.classList.toggle("active", state.mode === "endless");
+      modeRanked.classList.toggle("active", state.mode === "ranked");
+      modeAccuracy.classList.toggle("active", acc);
+      btnStartRetry.textContent = state.phase === "gameover" ? "다시 도전 (R)" : startLabel();
       syncAutoUI();
       updateHUD();
     }
 
+    function startLabel() {
+      return state.mode === "accuracy" ? "정확도전 시작 (Space)" : state.mode === "ranked" ? "점수전 시작 (Space)" : "무한 모드 시작 (Space)";
+    }
+    function modeGateText() { return (state.mode === "accuracy" ? "정확도전" : "점수전") + "은 로그인이 필요해요."; }
+
     function setMode(m) {
-      if (m === "ranked" && !getUser()) {
-        if (window.OD && OD.showGate) OD.showGate("랭킹전은 로그인이 필요해요.");
+      if ((m === "ranked" || m === "accuracy") && !getUser()) {
+        if (window.OD && OD.showGate) OD.showGate((m === "accuracy" ? "정확도전" : "점수전") + "은 로그인이 필요해요.");
         return;
       }
       if (state.phase !== "start" && state.phase !== "gameover") return;
-      state.mode = m;
-      if (m === "ranked") loadMyRankedBest();
-      if (state.phase === "start") { showStartModal(); }
+      if (state.mode !== m) state.mode = m;
+      if (m === "ranked" || m === "accuracy") loadMyRankedBest();
+      if (state.phase === "start") { resetTrackGenerator(); showStartModal(); }
       applyModeUI();
     }
 
@@ -1637,12 +1661,14 @@ window.OD_FIREBASE_CONFIG = {
       try {
         const snap = await db.ref(RANK_PATH + "/" + u.uid + "/score").once("value");
         state.rankedBest = Number(snap.val()) || 0;
+        const snap2 = await db.ref(ACC_RANK_PATH + "/" + u.uid + "/accuracy").once("value");
+        state.accBest = Number(snap2.val()) || 0;
         updateHUD();
       } catch (e) { console.warn("[랭킹] 내 기록 불러오기 실패", e); }
     }
 
     function renderRankStatus() {
-      if (state.mode === "ranked" && state.rankStatus) {
+      if (isRankedLike() && state.rankStatus) {
         rankSaveStatus.textContent = state.rankStatus;
         rankSaveStatus.classList.remove("hidden");
       } else {
@@ -1686,44 +1712,116 @@ window.OD_FIREBASE_CONFIG = {
         setStatus("기록 저장 실패: Firebase 데이터베이스 규칙을 확인해 주세요. (" + ((e && e.code) || (e && e.message) || "오류") + ")");
       }
       updateHUD();
-      if (state.phase === "gameover" && rid === state.runId) { statBest.textContent = state.rankedBest; }
+      if (state.phase === "gameover" && rid === state.runId) { statBest.textContent = bestDisplay(); }
     }
 
-    async function openLeaderboard() {
+    // 정확도전: 100타일을 끝까지 클리어한 판의 정확도만 등록 (더 높은 정확도로만 갱신)
+    function finalAccuracy() {
+      return state.totalJudged > 0 ? Math.round((state.accuracySum / state.totalJudged) * 100) / 100 : 0;
+    }
+    async function submitAccuracyScore() {
+      if (state.mode !== "accuracy" || state.rankSubmitted) return;
+      state.rankSubmitted = true;
+      const rid = state.runId;
+      const setStatus = (t) => { if (rid === state.runId) { state.rankStatus = t; renderRankStatus(); } };
+      if (!state.cleared) { setStatus("🎯 " + ACC_GOAL + "타일까지 가야 정확도 순위에 등록돼요. (" + state.tilesCleared + "/" + ACC_GOAL + ")"); return; }
+      const u = getUser(), db = getRankDb();
+      if (!u || !db) { setStatus("로그인 또는 서버 연결이 없어 기록을 저장하지 못했어요."); return; }
+      setStatus("서버에 기록 저장 중...");
+      const acc = finalAccuracy();
+      const entry = {
+        name: (OD.auth.label(u) || "PLAYER").slice(0, 20),
+        accuracy: acc,
+        perfect: state.perfectCount,
+        tiles: state.tilesCleared,
+        bpm: state.maxBpmReached,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      };
+      try {
+        const res = await db.ref(ACC_RANK_PATH + "/" + u.uid).transaction((cur) => {
+          if (cur && Number(cur.accuracy) >= acc) return;   // 기존 정확도가 같거나 높으면 유지
+          return entry;
+        });
+        if (res.committed) {
+          state.accBest = Math.max(state.accBest, acc);
+          setStatus("🎯 정확도 랭킹 등록 완료! 내 최고 정확도 " + acc.toFixed(2) + "%");
+        } else {
+          const best = res.snapshot && res.snapshot.val() ? Number(res.snapshot.val().accuracy) : state.accBest;
+          state.accBest = Math.max(state.accBest, best || 0);
+          setStatus("이번 정확도(" + acc.toFixed(2) + "%)는 내 최고(" + Number(best).toFixed(2) + "%)보다 높지 않아 유지됐어요.");
+        }
+      } catch (e) {
+        console.error("[정확도 랭킹] 저장 실패", e);
+        setStatus("기록 저장 실패: Firebase 데이터베이스 규칙을 확인해 주세요. (" + ((e && e.code) || (e && e.message) || "오류") + ")");
+      }
+      updateHUD();
+      if (state.phase === "gameover" && rid === state.runId) { statBest.textContent = state.accBest ? state.accBest.toFixed(2) + "%" : "-"; }
+    }
+
+    function applyRankTabUI() {
+      const on = "bg-amber-500/15 text-amber-200 border-amber-400/50";
+      const off = "bg-slate-900/80 text-slate-300 border-slate-700/70";
+      const tS = document.getElementById("rankTabScore"), tA = document.getElementById("rankTabAcc");
+      tS.className = "btn-interactive py-1.5 rounded-xl text-sm font-bold border " + (rankTab === "score" ? on : off);
+      tA.className = "btn-interactive py-1.5 rounded-xl text-sm font-bold border " + (rankTab === "acc" ? "bg-cyan-500/15 text-cyan-200 border-cyan-400/50" : off);
+      document.getElementById("rankTitle").textContent = rankTab === "acc" ? "🎯 정확도전 TOP 30" : "🏆 점수전 TOP 30";
+      document.getElementById("rankNote").textContent = rankTab === "acc"
+        ? "정확도전 = " + ACC_GOAL + "타일을 끝까지 클리어한 기록만 등록 · 정확도가 높은 순 (같으면 먼저 달성한 사람) · 자동 연주 불가"
+        : "점수 = 통과한 타일 수 · 자동 연주 기록은 등록되지 않아요.";
+    }
+
+    async function openLeaderboard(tab) {
       if (isGameActive()) { toast("게임 중에는 열 수 없어요. R로 재시작한 뒤 이용해 주세요."); return; }
+      rankTab = tab || (state.mode === "accuracy" ? "acc" : "score");
       rankModal.hidden = false;
+      applyRankTabUI();
       rankMe.classList.add("hidden");
       rankList.innerHTML = '<div class="text-center text-slate-400 py-8">불러오는 중...</div>';
       const db = getRankDb();
       if (!db) { rankList.innerHTML = '<div class="text-center text-rose-300 py-8">서버에 연결할 수 없어요. (Firebase를 불러오지 못함)</div>'; return; }
+      const myTab = rankTab;
       try {
-        const snap = await db.ref(RANK_PATH).orderByChild("score").limitToLast(30).once("value");
         const rows = [];
-        snap.forEach((c) => { const v = c.val() || {}; rows.push({ uid: c.key, name: v.name || "PLAYER", score: Number(v.score) || 0, bpm: v.bpm || 0, accuracy: v.accuracy }); });
-        rows.sort((a, b) => b.score - a.score);
+        if (myTab === "acc") {
+          const snap = await db.ref(ACC_RANK_PATH).orderByChild("accuracy").limitToLast(100).once("value");
+          snap.forEach((c) => { const v = c.val() || {}; rows.push({ uid: c.key, name: v.name || "PLAYER", accuracy: Number(v.accuracy) || 0, perfect: v.perfect || 0, bpm: v.bpm || 0, t: Number(v.updatedAt) || 0 }); });
+          // 정확도 높은 순 → 같으면 먼저 달성한 사람이 위
+          rows.sort((a, b) => (b.accuracy - a.accuracy) || (a.t - b.t));
+          rows.length = Math.min(rows.length, 30);
+        } else {
+          const snap = await db.ref(RANK_PATH).orderByChild("score").limitToLast(30).once("value");
+          snap.forEach((c) => { const v = c.val() || {}; rows.push({ uid: c.key, name: v.name || "PLAYER", score: Number(v.score) || 0, bpm: v.bpm || 0, accuracy: v.accuracy }); });
+          rows.sort((a, b) => b.score - a.score);
+        }
+        if (myTab !== rankTab) return;   // 로딩 중 탭을 바꾼 경우
         const me = getUser();
         if (!rows.length) { rankList.innerHTML = '<div class="text-center text-slate-400 py-8">아직 등록된 기록이 없어요. 첫 번째 주인공이 되어보세요!</div>'; return; }
         rankList.innerHTML = rows.map((r, i) => {
           const mine = me && r.uid === me.uid;
           const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+          const val = myTab === "acc" ? r.accuracy.toFixed(2) + "%" : r.score;
+          const valCls = myTab === "acc" ? "text-cyan-300 w-16" : "text-amber-300 w-14";
           return `<div class="flex items-center gap-2 px-3 py-2 rounded-xl border ${mine ? "bg-emerald-500/15 border-emerald-400/40" : "bg-slate-900/70 border-slate-700/60"}">
             <span class="w-7 text-center font-black ${i < 3 ? "text-lg" : "text-slate-400"}">${medal}</span>
             <span class="flex-1 truncate font-bold ${mine ? "text-emerald-300" : "text-slate-100"}">${escapeHtml(r.name)}</span>
             <span class="text-[11px] text-slate-400 tabular-nums">${r.bpm} BPM</span>
-            <span class="font-black text-amber-300 tabular-nums w-14 text-right">${r.score}</span>
+            <span class="font-black ${valCls} tabular-nums text-right">${val}</span>
           </div>`;
         }).join("");
         const mineIdx = me ? rows.findIndex((r) => r.uid === me.uid) : -1;
         if (me && mineIdx >= 0) {
-          rankMe.textContent = "내 순위: " + (mineIdx + 1) + "위 · " + rows[mineIdx].score + "타일";
+          rankMe.textContent = "내 순위: " + (mineIdx + 1) + "위 · " + (myTab === "acc" ? rows[mineIdx].accuracy.toFixed(2) + "%" : rows[mineIdx].score + "타일");
           rankMe.classList.remove("hidden");
-        } else if (me && state.rankedBest > 0) {
+        } else if (me && myTab === "score" && state.rankedBest > 0) {
           rankMe.textContent = "내 최고 기록 " + state.rankedBest + "타일 (TOP 30 밖)";
+          rankMe.classList.remove("hidden");
+        } else if (me && myTab === "acc" && state.accBest > 0) {
+          rankMe.textContent = "내 최고 정확도 " + state.accBest.toFixed(2) + "% (TOP 30 밖)";
           rankMe.classList.remove("hidden");
         }
       } catch (e) {
         console.error("[랭킹] 불러오기 실패", e);
-        rankList.innerHTML = '<div class="text-center text-rose-300 py-8 text-sm">랭킹을 불러오지 못했어요.<br/>Firebase 데이터베이스 규칙(읽기 허용, score 인덱스)을 확인해 주세요.</div>';
+        rankList.innerHTML = '<div class="text-center text-rose-300 py-8 text-sm">랭킹을 불러오지 못했어요.<br/>Firebase 데이터베이스 규칙(읽기 허용, ' + (myTab === "acc" ? "accuracy" : "score") + ' 인덱스)을 확인해 주세요.</div>';
       }
     }
 
@@ -1741,7 +1839,8 @@ window.OD_FIREBASE_CONFIG = {
         btnLogout.classList.add("hidden");
         btnLoginOpen.classList.remove("hidden");
         state.rankedBest = 0;
-        if (state.mode === "ranked") {
+        state.accBest = 0;
+        if (isRankedLike()) {
           state.mode = "endless";
           state.phase = "start";
           initRun(false);
@@ -2071,6 +2170,16 @@ window.OD_FIREBASE_CONFIG = {
       else coinGain.classList.add("hidden");
     }
 
+    async function computeRunAccRank(acc) {
+      const me = getUser(), db = getRankDb();
+      if (!me || !db) return 0;
+      const snap = await db.ref(ACC_RANK_PATH).orderByChild("accuracy").limitToLast(4).once("value");
+      const others = [];
+      snap.forEach((c) => { if (c.key !== me.uid) others.push(Number((c.val() || {}).accuracy) || 0); });
+      others.sort((a, b) => b - a);
+      return 1 + others.slice(0, 3).filter((s) => s >= acc).length;   // 같은 정확도는 먼저 달성한 사람이 위
+    }
+
     async function computeRunRank(score) {
       const me = getUser(), db = getRankDb();
       if (!me || !db) return 0;
@@ -2084,7 +2193,8 @@ window.OD_FIREBASE_CONFIG = {
     async function awardRunCoins() {
       if (state.coinsAwarded) return;
       state.coinsAwarded = true;
-      const rid = state.runId, score = state.tilesCleared, ranked = state.mode === "ranked", auto = state.autoUsed;
+      const rid = state.runId, score = state.tilesCleared, ranked = state.mode === "ranked", accMode = state.mode === "accuracy", auto = state.autoUsed;
+      const accNow = finalAccuracy(), accCleared = state.cleared;
       const setText = (t) => { if (rid === state.runId) { state.coinText = t; renderCoinStatus(); } };
       if (score <= 0) return;
       if (auto) { setText("🤖 자동 연주 기록은 코인이 지급되지 않아요."); return; }
@@ -2095,13 +2205,16 @@ window.OD_FIREBASE_CONFIG = {
       if (ranked && score >= RANK_BONUS_MIN_SCORE) {
         try { rank = await computeRunRank(score); } catch (e) { rank = 0; }
         if (rank >= 1 && rank <= RANK_BONUS.length) bonus = RANK_BONUS[rank - 1];
+      } else if (accMode && accCleared) {
+        try { rank = await computeRunAccRank(accNow); } catch (e) { rank = 0; }
+        if (rank >= 1 && rank <= RANK_BONUS.length) bonus = RANK_BONUS[rank - 1];
       }
       const total = base + bonus;
       let res;
       try { res = await addCoins(total); } catch (e) { res = { saved: false }; }
 
       const parts = ["점수 " + base];
-      if (bonus) parts.push(["🥇", "🥈", "🥉"][rank - 1] + " 랭킹 " + rank + "위 보너스 +" + bonus);
+      if (bonus) parts.push(["🥇", "🥈", "🥉"][rank - 1] + (accMode ? " 정확도 " : " 랭킹 ") + rank + "위 보너스 +" + bonus);
       let t = "🪙 +" + total + " 코인 (" + parts.join(" · ") + ")";
       if (res && res.saved === false) t += '<br><span class="text-amber-300">서버 저장에 실패해 이 기기에 임시 보관했어요. 다음 접속 때 자동으로 다시 시도해요.</span>';
       setText(t);
@@ -2179,6 +2292,23 @@ window.OD_FIREBASE_CONFIG = {
         }
       }
     ];
+    SHOP_ITEMS.push({
+      id: "dinoegg", category: "skin", name: "🦖 공룡알", price: 1000,
+      desc: "얼룩무늬 타원형 공룡알 · 타일을 지날 때마다 공룡 발자국이 찍혀요 · 죽으면 알이 깨지며 아기 공룡이 나와 메롱! 해요",
+      skin: {
+        fx: "dino",
+        fire: { outer: "#a16207", mid: "#fde68a", core: "#fffbeb", trail: "#a3e635", deco: "dinoegg", spot: "#65a30d" },
+        ice:  { outer: "#0e7490", mid: "#a5f3fc", core: "#f0fdff", trail: "#22d3ee", deco: "dinoegg", spot: "#0369a1" }
+      }
+    });
+    SHOP_ITEMS.push({
+      id: "teacher", category: "skin", name: "😊 노란 선생님", price: 1500,
+      desc: "완벽하면 노랗게 활짝 웃고, 정확·빠름·느림일 땐 표정과 얼굴색이 바뀌어요 · 죽으면 머리에서 팔다리가 쑥 나와 \"너 죽는다~\" 목 긋는 시늉을 하고 사라져요",
+      skin: {
+        fire: { outer: "#ca8a04", mid: "#facc15", core: "#fef9c3", trail: "#f59e0b", deco: "teacher" },
+        ice:  { outer: "#0284c7", mid: "#fde047", core: "#fef9c3", trail: "#38bdf8", deco: "teacher" }
+      }
+    });
     SHOP_ITEMS.sort((a, b) => (a.price | 0) - (b.price | 0));   // 상점·스킨 선택 줄: 가격 낮은 순
     const SHOP_CATEGORIES = [{ id: "skin", name: "스킨" }];
     let shopCat = "skin";
@@ -2251,7 +2381,7 @@ window.OD_FIREBASE_CONFIG = {
 
     const skinPreviewCache = {};
     function skinPreviewURL(skin) {
-      const key = ["fire", "ice"].map((k) => [skin[k].outer, skin[k].mid, skin[k].core, skin[k].deco || "", skin[k].face || "", skin[k].frost || ""].join("")).join("|");
+      const key = ["fire", "ice"].map((k) => [skin[k].outer, skin[k].mid, skin[k].core, skin[k].deco || "", skin[k].face || "", skin[k].frost || "", skin[k].spot || ""].join("")).join("|");
       if (skinPreviewCache[key]) return skinPreviewCache[key];
       const a = getPlanetSprite(skin.fire), b = getPlanetSprite(skin.ice);
       // 글로우 여백은 잘라내고 행성(+위쪽 장식)만 크게 보이도록 중앙을 잘라서 사용
@@ -2282,7 +2412,7 @@ window.OD_FIREBASE_CONFIG = {
       $id("shopWalletNote").textContent = wallet.error
         ? wallet.error
         : (wallet.cloud ? "코인과 구매 내역은 내 계정에 저장돼요." : "게스트 코인은 이 기기에만 저장돼요. 로그인하면 계정 코인을 따로 모아요.");
-      $id("shopRules").innerHTML = "🪙 코인 획득: 점수 1점당 " + COIN_PER_TILE + "코인 · 랭킹전 점수가 상위 3위 안이면 추가 보너스 " +
+      $id("shopRules").innerHTML = "🪙 코인 획득: 점수 1점당 " + COIN_PER_TILE + "코인 · 점수전 점수 / 정확도전 정확도가 상위 3위 안이면 추가 보너스 " +
         RANK_BONUS.map((b, i) => ["🥇", "🥈", "🥉"][i] + b).join(" ") + " (" + RANK_BONUS_MIN_SCORE + "점 이상) · 자동 연주 기록은 제외";
 
       shopTabs.innerHTML = SHOP_CATEGORIES.map((c) =>
@@ -2370,9 +2500,13 @@ window.OD_FIREBASE_CONFIG = {
       v = String(v);
       if (el._v !== v) { el.textContent = v; el._v = v; }
     }
+    function bestDisplay() {
+      if (state.mode === "accuracy") return state.accBest ? state.accBest.toFixed(2) + "%" : "-";
+      return state.mode === "ranked" ? state.rankedBest : state.bestScore;
+    }
     function updateHUD() {
-      setTxt(hudDistance, state.tilesCleared);
-      setTxt(hudBest, state.mode === "ranked" ? state.rankedBest : state.bestScore);
+      setTxt(hudDistance, state.mode === "accuracy" ? state.tilesCleared + "/" + ACC_GOAL : state.tilesCleared);
+      setTxt(hudBest, bestDisplay());
       setTxt(hudBpm, state.currentBPM);
 
       const acc = state.totalJudged > 0
@@ -2443,19 +2577,23 @@ window.OD_FIREBASE_CONFIG = {
       // 랭킹전 도중 재시작하면 그때까지의 기록을 제출
       if (state.phase === "playing" || state.phase === "countdown") {
         if (state.mode === "ranked") submitRankedScore();
+        if (state.mode === "accuracy") submitAccuracyScore();   // 100타일 전 재시작이면 등록 안 됨
         awardRunCoins();   // 도중 재시작해도 그때까지의 점수만큼 코인 지급
       }
-      // 랭킹전은 로그인 필수
-      if (state.mode === "ranked" && !getUser()) {
+      // 점수전/정확도전은 로그인 필수
+      if (isRankedLike() && !getUser()) {
+        const gate = modeGateText();
         state.mode = "endless";
         startImmediately = false;
-        if (window.OD && OD.showGate) OD.showGate("랭킹전은 로그인이 필요해요.");
+        if (window.OD && OD.showGate) OD.showGate(gate);
       }
-      // 랭킹전에서는 자동 연주 강제 해제
-      if (state.mode === "ranked" && state.autoPlay) {
+      // 점수전/정확도전에서는 자동 연주 강제 해제
+      if (isRankedLike() && state.autoPlay) {
         state.autoPlay = false;
       }
       state.rankSubmitted = false;
+      state.cleared = false;
+      state.lastJudge = "perfect";
       state.coinsAwarded = false;
       state.coinText = "";
       state.death = null;
@@ -2520,17 +2658,19 @@ window.OD_FIREBASE_CONFIG = {
     }
 
     function showStartModal() {
-      const ranked = state.mode === "ranked";
-      modalBadge.textContent = ranked ? "RANKED MATCH" : "ENDLESS RHYTHM CHALLENGE";
+      const ranked = state.mode === "ranked", accM = state.mode === "accuracy";
+      modalBadge.textContent = accM ? "ACCURACY MATCH" : ranked ? "SCORE MATCH" : "ENDLESS RHYTHM CHALLENGE";
       modalBadge.className = "inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-white/10 text-amber-300 border border-white/15 mb-3";
-      modalTitle.textContent = ranked ? "랭킹전" : "불과 얼음의 무한 질주";
-      if (ranked) {
+      modalTitle.textContent = accM ? "정확도전" : ranked ? "점수전" : "불과 얼음의 무한 질주";
+      if (accM) {
+        modalDesc.innerHTML = `<span class="text-amber-300 font-semibold">자동 연주 없이</span> <span class="text-cyan-300 font-bold">${ACC_GOAL}타일</span>까지 도달하세요!<br/>끝까지 간 사람만 <span class="text-emerald-300 font-bold">정확도가 높은 순서</span>로 랭킹에 올라가요. (점수전과 다른 맵)`;
+      } else if (ranked) {
         modalDesc.innerHTML = `<span class="text-amber-300 font-semibold">자동 연주 없이</span> 순수 실력으로 도전!<br/>한 번 실패하면 끝나며, <span class="text-emerald-300 font-bold">나의 최고 기록</span>이 서버 랭킹에 저장돼요.`;
       } else modalDesc.innerHTML = `<span class="text-[#ff7a59] font-bold">불</span>과 <span class="text-[#38bdf8] font-bold">얼음</span> 두 행성이 서로를 축으로 공전합니다.<br/><span class="text-amber-300 font-semibold">4박자 카운트다운(1, 2, 3, 4)</span> 후 행성이 다음 타일에 겹칠 때 키를 누르세요!`;
 
       startGuide.classList.remove("hidden");
       resultStats.classList.add("hidden");
-      btnStartRetry.textContent = ranked ? "랭킹전 시작 (Space)" : "무한 모드 시작 (Space)";
+      btnStartRetry.textContent = startLabel();
       btnToMenu.classList.add("hidden");
       modalOverlay.classList.remove("hidden");
     }
@@ -2541,11 +2681,19 @@ window.OD_FIREBASE_CONFIG = {
         : "100.0";
       const reachedTier = getTierForTiles(state.tilesCleared);
 
-      modalBadge.textContent = "GAME OVER";
-      modalBadge.className = "inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30 mb-3";
-      modalTitle.textContent = state.failReason || "박자를 놓쳤습니다!";
-      modalDesc.textContent = state.mode === "ranked"
-        ? "랭킹전 도전이 끝났어요. 다시 도전해 순위를 올려보세요!"
+      if (state.cleared) {
+        modalBadge.textContent = "CLEAR";
+        modalBadge.className = "inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 mb-3";
+        modalTitle.textContent = "🏁 " + ACC_GOAL + "타일 클리어!";
+      } else {
+        modalBadge.textContent = "GAME OVER";
+        modalBadge.className = "inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30 mb-3";
+        modalTitle.textContent = state.failReason || "박자를 놓쳤습니다!";
+      }
+      modalDesc.textContent = state.mode === "accuracy"
+        ? (state.cleared ? "최종 정확도 " + finalAccuracy().toFixed(2) + "% — 정확도가 높을수록 순위가 올라가요!" : ACC_GOAL + "타일까지 가야 정확도 순위에 등록돼요. 다시 도전!")
+        : state.mode === "ranked"
+        ? "점수전 도전이 끝났어요. 다시 도전해 순위를 올려보세요!"
         : state.autoPlay
           ? "자동 연주 모드로 시범 주행을 마쳤습니다."
           : "행성이 다음 타일의 중심에 도달하는 순간에 맞춰 입력해보세요!";
@@ -2557,10 +2705,10 @@ window.OD_FIREBASE_CONFIG = {
       }
 
       statDistance.textContent = state.tilesCleared;
-      statBest.textContent = state.mode === "ranked" ? state.rankedBest : state.bestScore;
+      statBest.textContent = bestDisplay();
       statTier.textContent = `Lv.${reachedTier.level}`;
       statMaxBpm.textContent = state.maxBpmReached;
-      statAccuracy.textContent = `${acc}%`;
+      statAccuracy.textContent = state.mode === "accuracy" ? finalAccuracy().toFixed(2) + "%" : `${acc}%`;
       statPerfect.textContent = state.perfectCount;
       statGood.textContent = state.goodCount;
 
@@ -2672,6 +2820,7 @@ window.OD_FIREBASE_CONFIG = {
         state.goodCount++;
       }
 
+      state.lastJudge = judgment === "good" ? (signedDiff < 0 ? "fast" : "slow") : judgment;
       state.totalJudged++;
       state.accuracySum += accPoints;
       state.combo++;
@@ -2683,7 +2832,7 @@ window.OD_FIREBASE_CONFIG = {
           state.rankedBest = state.tilesCleared;
           state.isNewRecord = true;
         }
-      } else if (!state.autoPlay && state.tilesCleared > state.bestScore) {
+      } else if (state.mode === "endless" && !state.autoPlay && state.tilesCleared > state.bestScore) {
         state.bestScore = state.tilesCleared;
         state.isNewRecord = true;
         try {
@@ -2698,6 +2847,8 @@ window.OD_FIREBASE_CONFIG = {
       state.pivotPlanet = state.pivotPlanet === "fire" ? "ice" : "fire";
       // 화염과 아이스 스킨: 방금 착지한 행성이 칸에 흔적을 남김 (불=탄 자국, 얼음=서리)
       if (activeSkin.id === "flameice") nextTile.mark = state.pivotPlanet;
+      // 공룡알 스킨: 지나간 칸에 발자국이 남음 (왼발/오른발 번갈아)
+      if (activeSkin.id === "dinoegg") nextTile.foot = (state.tilesCleared & 1) ? 1 : -1;
       state.travelAngle = isAuto ? Math.max(0, overshootRad) : 0;
 
       // 착지 이펙트 및 사운드
@@ -2749,6 +2900,26 @@ window.OD_FIREBASE_CONFIG = {
       recomputeTargetZoom();
       ensureUpcomingTiles(MIN_AHEAD_TILES);
       updateHUD();
+
+      // 정확도전: 목표 타일 수에 도달하면 클리어 → 정확도 등록
+      if (state.mode === "accuracy" && !isAuto && state.tilesCleared >= ACC_GOAL) finishAccuracyRun();
+    }
+
+    function finishAccuracyRun() {
+      if (state.phase === "gameover") return;
+      state.cleared = true;
+      state.phase = "gameover";
+      state.failReason = "";
+      audio.playLevelUp();
+      state.beatPulse = 1.0;
+      const t = state.tiles[state.currentIndex];
+      if (t) spawnFloatingLabel(t.x * TILE_STEP, t.y * TILE_STEP - 80, "🏁 " + ACC_GOAL + "타일 클리어!", "#34d399");
+      submitAccuracyScore();
+      awardRunCoins();
+      const rid = state.runId;
+      setTimeout(() => {
+        if (state.phase === "gameover" && rid === state.runId) showGameOverModal();
+      }, 900);
     }
 
     function triggerCrash(reason) {
@@ -2760,6 +2931,7 @@ window.OD_FIREBASE_CONFIG = {
 
       audio.playCrash();
       if (state.mode === "ranked") submitRankedScore();
+      if (state.mode === "accuracy") submitAccuracyScore();
       awardRunCoins();
 
       const { firePos, icePos } = getPlanetPositions();
@@ -2923,6 +3095,25 @@ window.OD_FIREBASE_CONFIG = {
             });
           }
         }
+      } else if (activeSkin.fx === "dino") {
+        const cols = ["#d6b370", "#a16207", "#fde68a", "#bef264"];
+        const n = special ? 9 : 6;
+        for (let i = 0; i < n; i++) {
+          const ang = (Math.PI * 2 * i) / n + Math.random() * 0.5;
+          const spd = 40 + Math.random() * 70;
+          state.particles.push({
+            x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd * 0.7 - 20,
+            gravity: 30, drag: 1.7, r: 3 + Math.random() * 3.2,
+            alpha: 0.9, decay: 1.5 + Math.random() * 0.6,
+            color: cols[(Math.random() * cols.length) | 0]
+          });
+        }
+        // 발자국이 콩! 하고 위로 떠올랐다 사라짐
+        state.particles.push({
+          x, y: y - 6, vx: 0, vy: -48, gravity: 0, drag: 1.2, r: 4,
+          sprite: getDinoFootSprite((state.tilesCleared & 1) ? 1 : -1), size: 26,
+          rot: 0, vrot: 0, alpha: 1, decay: 1.5, color: "#ffffff"
+        });
       } else if (activeSkin.fx === "candy") {
         const sprites = getCandySprites();
         const n = special ? 9 : 6;
@@ -2968,7 +3159,9 @@ window.OD_FIREBASE_CONFIG = {
       xmas:      { dur: 1.9, modalMs: 1800 },
       halloween: { dur: 1.3, modalMs: 1300 },
       emoji:     { dur: 2.5, modalMs: 2400 },
-      flameice:  { dur: 2.5, modalMs: 2350 }
+      flameice:  { dur: 2.5, modalMs: 2350 },
+      dinoegg:   { dur: 2.6, modalMs: 2500 },
+      teacher:   { dur: 2.9, modalMs: 2800 }
     };
     const easeOutBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
     const easeInQuad = (t) => t * t;
@@ -3048,6 +3241,54 @@ window.OD_FIREBASE_CONFIG = {
               });
             }
             spawnFloatingLabel(pt.x, pt.y - 46, ghost ? "뿅!" : "펑!", ghost ? "#c4b5fd" : "#fb923c");
+          }
+        } else if (d.kind === "teacher") {
+          // 0.05초: 뿅! 팔다리가 튀어나옴
+          if (!pt.puff && d.t >= 0.05) {
+            pt.puff = true;
+            state.shakeTimer = 0.15; state.shakeMag = 5;
+            state.ripples.push({ x: pt.x, y: pt.y, r: 8, maxR: 80, alpha: 1, color: "#fde047" });
+            spawnFloatingLabel(pt.x, pt.y - 58, "뿅!", "#fde047");
+          }
+          if (!pt.label && d.t >= 0.7) {
+            pt.label = true;
+            spawnFloatingLabel(pt.x, pt.y - 74, "너 죽는다~", pt.dir === 1 ? "#fde047" : "#bef264");
+          }
+          // 2.0초: 마하 속도로 슝~ 사라지며 먼지
+          if (!pt.poof && d.t >= 2.0) {
+            pt.poof = true;
+            const cols = ["#fde047", "#facc15", "#ffffff", "#fef9c3"];
+            for (let i = 0; i < 22; i++) {
+              const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 220;
+              state.particles.push({
+                x: pt.x, y: pt.y + 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8 - 30,
+                gravity: 60, drag: 1.5, r: 3 + Math.random() * 4,
+                alpha: 1, decay: 1.4 + Math.random() * 0.8, color: cols[(Math.random() * cols.length) | 0]
+              });
+            }
+            state.ripples.push({ x: pt.x, y: pt.y, r: 10, maxR: 110, alpha: 1, color: "#ffffff" });
+          }
+        } else if (d.kind === "dinoegg") {
+          // 0.75초: 알이 쩍! 깨지며 껍데기 파편이 튐
+          if (!pt.puff && d.t >= 0.75) {
+            pt.puff = true;
+            state.shakeTimer = 0.25; state.shakeMag = 8;
+            state.ripples.push({ x: pt.x, y: pt.y, r: 8, maxR: 90, alpha: 1, color: "#fde68a" });
+            const side = pt.dir === 1 ? activeSkin.fire : activeSkin.ice;
+            const cols = [side.core, side.mid, side.outer, "#ffffff"];
+            for (let i = 0; i < 20; i++) {
+              const a = Math.PI + Math.random() * Math.PI, sp = 110 + Math.random() * 260;
+              state.particles.push({
+                x: pt.x, y: pt.y - 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.9,
+                gravity: 520, drag: 0.6, r: 2.6 + Math.random() * 3.4,
+                alpha: 1, decay: 0.9 + Math.random() * 0.6, color: cols[(Math.random() * cols.length) | 0]
+              });
+            }
+          }
+          // 1.15초: 메롱!
+          if (!pt.label && d.t >= 1.15) {
+            pt.label = true;
+            spawnFloatingLabel(pt.x, pt.y - 62, "메롱~", pt.dir === 1 ? "#86efac" : "#7dd3fc");
           }
         } else if (d.kind === "emoji") {
           // 0.9~1.6초: 🤮 토 쏟아내기
@@ -3308,6 +3549,171 @@ window.OD_FIREBASE_CONFIG = {
         if (d.kind === "xmas") drawXmasTree(pt, d.t);
         else if (d.kind === "halloween") (d.variant === "ghost" ? drawGhostBurst : drawPumpkinBurst)(pt, d.t);
         else if (d.kind === "emoji") drawEmojiSick(pt, d.t);
+        else if (d.kind === "dinoegg") drawDinoHatch(pt, d.t);
+        else if (d.kind === "teacher") drawTeacherDeath(pt, d.t);
+      }
+    }
+
+    // 😊 머리에서 팔다리가 쑥 나와 → "너 죽는다" 목 긋기 → 슝 사라짐
+    function drawTeacherLimb(ax, ay, cx, cy, bx, by, w, hand) {
+      ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by);
+      ctx.strokeStyle = "#a16207"; ctx.lineWidth = w + 2.4; ctx.stroke();
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = w; ctx.stroke();
+      if (hand) {
+        ctx.fillStyle = "#facc15"; ctx.strokeStyle = "#a16207"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(bx, by, w * 0.78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+    function drawTeacherDeath(pt, t) {
+      const Hs = PLANET_RADIUS * 1.15, dir = pt.dir;
+      const grow = easeOutBack(Math.min(1, t / 0.4));
+      const g = Math.max(0.001, grow);
+      const alpha = t > 2.0 ? Math.max(0, 1 - (t - 2.0) / 0.28) : 1;
+      if (alpha <= 0) return;
+      const bounce = t < 0.5 ? Math.abs(Math.sin(t * 16)) * 4 * (1 - t / 0.5) : Math.sin(t * 7) * 1.2;
+      const hx = pt.x + (t > 2.0 ? dir * (t - 2.0) * 90 : 0);
+      const hy = pt.y - 10 * g - bounce;
+      const mood = (t > 0.7 && t < 1.85) ? "exact" : "perfect";
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // 그림자
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath(); ctx.ellipse(pt.x, pt.y + Hs * 0.85 + 20, Hs * 0.9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      // 다리 (머리 아래에서 쑥)
+      for (const sx of [-1, 1]) {
+        const kick = Math.sin(t * 9 + (sx > 0 ? 0 : Math.PI)) * 2.2;
+        drawTeacherLimb(hx + sx * Hs * 0.38, hy + Hs * 0.85, hx + sx * Hs * 0.65, hy + Hs * 1.3 * g, hx + sx * Hs * 0.5 + kick, hy + Hs * 0.85 + 20 * g, 6, false);
+        ctx.fillStyle = "#facc15"; ctx.strokeStyle = "#a16207"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(hx + sx * Hs * 0.5 + kick + sx * 2.5, hy + Hs * 0.85 + 20 * g, 5.5, 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      // 반대쪽 팔: 흔들흔들
+      const wave = Math.sin(t * 9) * 0.45 * Hs;
+      drawTeacherLimb(hx - dir * Hs * 0.92, hy + Hs * 0.1, hx - dir * Hs * 1.5 * g, hy + Hs * 0.5, hx - dir * Hs * 1.65 * g, hy - Hs * 0.3 + wave, 5.5, true);
+      // 머리
+      drawTeacherFace(ctx, hx, hy, Hs, mood);
+      // 목 긋는 팔: 머리 옆 → 목(머리 아래) 앞에서 좌우로 슥슥
+      const A = Hs * 0.75, ny = hy + Hs * 1.0;
+      const restX = hx + dir * Hs * 1.65 * g, restY = hy + Hs * 0.3;
+      let hxp = restX, hyp = restY, vx = 0;
+      const slashT = t - 0.75;
+      if (t >= 0.45 && slashT < 0) {
+        const f = easeOutBack(Math.min(1, (t - 0.45) / 0.3));
+        hxp = restX + (hx + dir * A - restX) * f; hyp = restY + (ny - restY) * f;
+      } else if (slashT >= 0 && slashT < 1.0) {
+        const ph = (slashT / 0.5) * Math.PI * 2;
+        hxp = hx + dir * A * Math.cos(ph); hyp = ny + Math.sin(ph * 2) * 1.2;
+        vx = -dir * Math.sin(ph);
+      } else if (slashT >= 1.0) {
+        const f = Math.min(1, (slashT - 1.0) / 0.25);
+        hxp = hx + dir * A + (restX - (hx + dir * A)) * f; hyp = ny + (restY - ny) * f;
+      }
+      drawTeacherLimb(hx + dir * Hs * 0.92, hy + Hs * 0.15, hx + dir * Hs * (1.45 + 0.2 * g), hy + Hs * 1.3, hxp, hyp, 5, true);
+      if (slashT >= 0 && slashT < 1.0 && Math.abs(vx) > 0.15) {
+        ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(hxp - Math.sign(vx) * 4, hyp - 2); ctx.lineTo(hxp - Math.sign(vx) * Hs * 0.9, hyp - 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 🥚→🦖 알이 흔들리며 금이 가고(0~0.75s) 깨지면서 아기 공룡이 쑥 올라와 메롱(1.1s~)
+    const DINO_CRACK = [[-0.85, -0.2], [-0.5, -0.05], [-0.3, -0.3], [0.0, -0.1], [0.25, -0.35], [0.55, -0.12], [0.85, -0.25]];
+    function drawDinoHatch(pt, t) {
+      const R = PLANET_RADIUS;
+      const side = pt.dir === 1 ? activeSkin.fire : activeSkin.ice;
+      const x = pt.x, y = pt.y;
+      if (t < 0.75) {
+        const k = t / 0.75;
+        const wob = Math.sin(t * 46) * (0.06 + 0.16 * k);
+        ctx.save();
+        ctx.translate(x, y + R * 1.2); ctx.rotate(wob); ctx.translate(-x, -(y + R * 1.2));
+        drawEggBody(ctx, x, y, R, side);
+        // 점점 길어지는 금
+        const segs = Math.max(1, Math.ceil(k * (DINO_CRACK.length - 1)));
+        ctx.strokeStyle = "#3f2a0e"; ctx.lineWidth = 1.8; ctx.lineJoin = "round"; ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let i = 0; i <= segs; i++) {
+          const q = DINO_CRACK[i];
+          if (i === 0) ctx.moveTo(x + q[0] * R, y + q[1] * R); else ctx.lineTo(x + q[0] * R, y + q[1] * R);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      const u = t - 0.75;
+      // 아기 공룡 (껍데기 아랫조각에서 쑥 올라옴)
+      const rise = easeOutBack(Math.min(1, u / 0.4));
+      const Hr = R * 1.12;
+      const hx = x, hy = y - R * 0.2 - Hr * 0.5 * rise;
+      const body = pt.dir === 1 ? ["#bbf7d0", "#4ade80", "#15803d"] : ["#bae6fd", "#38bdf8", "#0369a1"];
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(pt.dir * 0.08 + Math.sin(t * 6) * 0.04);
+      ctx.scale(Math.max(0.01, rise), Math.max(0.01, rise));
+      // 등 가시
+      ctx.fillStyle = body[2];
+      for (const sx of [-0.55, 0, 0.55]) {
+        ctx.beginPath();
+        ctx.moveTo(sx * Hr - Hr * 0.2, -Hr * 0.78);
+        ctx.lineTo(sx * Hr, -Hr * (sx === 0 ? 1.4 : 1.25));
+        ctx.lineTo(sx * Hr + Hr * 0.2, -Hr * 0.78);
+        ctx.closePath(); ctx.fill();
+      }
+      // 머리
+      const gr = ctx.createRadialGradient(-Hr * 0.3, -Hr * 0.4, Hr * 0.1, 0, 0, Hr * 1.2);
+      gr.addColorStop(0, body[0]); gr.addColorStop(0.55, body[1]); gr.addColorStop(1, body[2]);
+      ctx.fillStyle = gr; ctx.strokeStyle = body[2]; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, Hr * 1.08, Hr * 0.95, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 볼터치
+      ctx.fillStyle = "rgba(251,113,133,0.5)";
+      ctx.beginPath(); ctx.arc(-Hr * 0.72, Hr * 0.22, Hr * 0.17, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(Hr * 0.72, Hr * 0.22, Hr * 0.17, 0, Math.PI * 2); ctx.fill();
+      // 눈: 왼쪽은 동그랗게, 오른쪽은 윙크
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(-Hr * 0.4, -Hr * 0.12, Hr * 0.22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111827";
+      ctx.beginPath(); ctx.arc(-Hr * 0.36, -Hr * 0.08, Hr * 0.11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#111827"; ctx.lineWidth = 2; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(Hr * 0.2, -Hr * 0.16); ctx.lineTo(Hr * 0.58, -Hr * 0.06); ctx.moveTo(Hr * 0.2, -Hr * 0.02); ctx.lineTo(Hr * 0.58, -Hr * 0.06); ctx.stroke();
+      // 콧구멍
+      ctx.fillStyle = body[2];
+      ctx.beginPath(); ctx.arc(-Hr * 0.12, Hr * 0.12, Hr * 0.04, 0, Math.PI * 2); ctx.arc(Hr * 0.12, Hr * 0.12, Hr * 0.04, 0, Math.PI * 2); ctx.fill();
+      // 입 + 메롱 혀
+      const my = Hr * 0.4;
+      ctx.strokeStyle = "#064e3b"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-Hr * 0.4, my - Hr * 0.04); ctx.quadraticCurveTo(0, my + Hr * 0.18, Hr * 0.4, my - Hr * 0.04); ctx.stroke();
+      const tg = t - 1.1;
+      if (tg > 0) {
+        const len = Hr * 0.62 * Math.min(1, tg / 0.18);
+        ctx.save();
+        ctx.translate(Hr * 0.08, my + Hr * 0.04);
+        ctx.rotate(Math.sin(t * 15) * 0.22);
+        const tw = Hr * 0.34;
+        ctx.fillStyle = "#fb7185"; ctx.strokeStyle = "#be123c"; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-tw / 2, 0); ctx.lineTo(-tw / 2, len - tw / 2);
+        ctx.arc(0, len - tw / 2, tw / 2, Math.PI, 0, true);
+        ctx.lineTo(tw / 2, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = "#e11d48"; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, len * 0.7); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+      // 남은 껍데기 아랫조각 (공룡 앞쪽)
+      ctx.save();
+      eggHalfClip(ctx, x, y, R, false); ctx.clip();
+      drawEggBody(ctx, x, y, R, side);
+      ctx.restore();
+      // 날아가는 껍데기 윗조각
+      if (u < 0.7) {
+        const a = Math.max(0, 1 - u / 0.7);
+        ctx.save();
+        ctx.globalAlpha = a;
+        const ox = pt.dir * 30 * u, oy = -120 * u + 420 * u * u - 6;
+        ctx.translate(x + ox, y + oy); ctx.rotate(pt.dir * u * 5); ctx.translate(-x, -y);
+        eggHalfClip(ctx, x, y, R, true); ctx.clip();
+        drawEggBody(ctx, x, y, R, side);
+        ctx.restore();
       }
     }
 
@@ -3557,7 +3963,7 @@ window.OD_FIREBASE_CONFIG = {
 
         recordTrails();
 
-        if (state.autoPlay && state.mode !== "ranked") {
+        if (state.autoPlay && !isRankedLike()) {
           if (state.travelAngle >= targetTravel) {
             const overshoot = state.travelAngle - targetTravel;
             commitTileHit(true, overshoot);
@@ -3715,7 +4121,7 @@ window.OD_FIREBASE_CONFIG = {
       drawRibbonTrail(state.fireTrail, activeSkin.fire.trail);
       drawRibbonTrail(state.iceTrail, activeSkin.ice.trail);
 
-      if (state.phase !== "gameover") {
+      if (state.phase !== "gameover" || state.cleared) {
         drawPlanets();
       }
 
@@ -3845,6 +4251,34 @@ window.OD_FIREBASE_CONFIG = {
 
     // 화염과 아이스 스킨: 지나간 칸에 남는 탄 자국 / 서리 (6가지 변형을 한 번만 그려 재사용)
     const tileMarkSprites = {};
+    // 🦖 공룡 발자국 (오른쪽(진행 방향)을 향함). flip=±1 로 왼발/오른발 번갈아
+    const dinoFootCache = {};
+    function getDinoFootSprite(flip) {
+      if (dinoFootCache[flip]) return dinoFootCache[flip];
+      const N = 96, c = document.createElement("canvas");
+      c.width = c.height = N;
+      const g = c.getContext("2d");
+      g.translate(N / 2, N / 2);
+      g.scale(1, flip);
+      g.fillStyle = "#d9f99d";
+      g.strokeStyle = "rgba(20,40,10,0.55)";
+      g.lineWidth = 3;
+      // 뒤꿈치 발바닥
+      g.beginPath(); g.ellipse(-14, 0, 17, 20, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      // 발가락 3개 + 발톱
+      for (const a of [-0.62, 0, 0.62]) {
+        g.save();
+        g.rotate(a);
+        g.translate(24, 0);
+        g.beginPath(); g.ellipse(0, 0, 14, 8, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = "#fefce8";
+        g.beginPath(); g.moveTo(12, -5); g.lineTo(25, 0); g.lineTo(12, 5); g.closePath(); g.fill(); g.stroke();
+        g.restore();
+        g.fillStyle = "#d9f99d";
+      }
+      return (dinoFootCache[flip] = c);
+    }
+
     function getTileMarkSprite(kind, v) {
       const key = kind + v;
       if (tileMarkSprites[key]) return tileMarkSprites[key];
@@ -3937,6 +4371,9 @@ window.OD_FIREBASE_CONFIG = {
           if (activeSkin.id === "flameice" && t.mark) {
             if (t.mark === "fire") { border = "rgba(249, 115, 22, 0.9)"; fill = "rgba(26, 10, 6, 0.96)"; }
             else { border = "rgba(165, 243, 252, 0.95)"; fill = "rgba(24, 54, 88, 0.95)"; }
+          } else if (activeSkin.id === "dinoegg") {
+            border = "rgba(163, 230, 53, 0.85)";
+            fill = "rgba(28, 40, 24, 0.96)";
           } else if (activeSkin.fx === "snow") {
             border = "rgba(255, 255, 255, 0.9)";
             fill = "rgba(71, 85, 105, 0.95)";
@@ -3958,6 +4395,7 @@ window.OD_FIREBASE_CONFIG = {
         ctx.fill(TILE_BOX_PATH);
         ctx.stroke(TILE_BOX_PATH);
         if (t.mark && activeSkin.id === "flameice") ctx.drawImage(getTileMarkSprite(t.mark, i % 6), -22, -22, 44, 44);
+        if (t.foot && activeSkin.id === "dinoegg") ctx.drawImage(getDinoFootSprite(t.foot), -17, -17, 34, 34);
 
         ctx.rotate(-t.outAngle);
         drawTileSymbol(t.type);
@@ -4295,6 +4733,8 @@ window.OD_FIREBASE_CONFIG = {
         g.beginPath(); g.moveTo(x - r * 0.38, y + r * 0.2); g.lineTo(x, y - r * 0.55); g.stroke();
         g.restore();
       },
+      dinoegg(g, x, y, R, side) { drawEggBody(g, x, y, R, side); },
+      teacher(g, x, y, R) { drawTeacherFace(g, x, y, R, "perfect"); },
       flame(g, x, y, R) { drawFlameBall(g, x, y, R, 0.4); },
       icecrystal(g, x, y, R) { drawIceCrystalBall(g, x, y, R, 0.4); },
       // 👻 유령
@@ -4311,11 +4751,127 @@ window.OD_FIREBASE_CONFIG = {
       }
     };
 
+    // 😊 노란 선생님 얼굴: mood = perfect(노랑·활짝 웃음) | exact(연두·능글) | fast(주황·당황) | slow(푸른·축 처짐)
+    const TEACHER_PAL = {
+      perfect: ["#fef9c3", "#facc15", "#a16207"],
+      exact:   ["#ecfccb", "#bef264", "#4d7c0f"],
+      fast:    ["#ffedd5", "#fb923c", "#9a3412"],
+      slow:    ["#e0e7ff", "#a5b4fc", "#3730a3"]
+    };
+    function drawTeacherFace(g, x, y, R, mood) {
+      const pal = TEACHER_PAL[mood] || TEACHER_PAL.perfect;
+      const ink = "#3b2a05";
+      g.save();
+      g.translate(x, y);
+      const gr = g.createRadialGradient(-R * 0.3, -R * 0.4, R * 0.1, 0, 0, R * 1.15);
+      gr.addColorStop(0, pal[0]); gr.addColorStop(0.55, pal[1]); gr.addColorStop(1, pal[2]);
+      g.fillStyle = gr; g.strokeStyle = pal[2]; g.lineWidth = R * 0.1;
+      g.beginPath(); g.arc(0, 0, R * 0.98, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.strokeStyle = ink; g.fillStyle = ink; g.lineCap = "round"; g.lineJoin = "round";
+      if (mood === "perfect") {
+        // 활짝 웃는 ^ ^ 눈 + 크게 벌린 웃는 입
+        g.lineWidth = R * 0.13;
+        for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * R * 0.38, -R * 0.08, R * 0.2, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+        g.fillStyle = "#7c2d12";
+        g.beginPath(); g.moveTo(-R * 0.62, R * 0.1); g.quadraticCurveTo(0, R * 1.0, R * 0.62, R * 0.1); g.closePath(); g.fill();
+        g.fillStyle = "#ffffff";
+        g.beginPath(); g.moveTo(-R * 0.56, R * 0.13); g.lineTo(R * 0.56, R * 0.13); g.quadraticCurveTo(0, R * 0.36, -R * 0.56, R * 0.13); g.fill();
+        g.fillStyle = "#fb7185";
+        g.beginPath(); g.ellipse(0, R * 0.58, R * 0.22, R * 0.1, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = ink; g.lineWidth = R * 0.07;
+        g.beginPath(); g.moveTo(-R * 0.68, R * 0.02); g.lineTo(-R * 0.76, R * 0.1); g.moveTo(R * 0.68, R * 0.02); g.lineTo(R * 0.76, R * 0.1); g.stroke();
+      } else if (mood === "exact") {
+        // 게슴츠레 눈 + 한쪽만 올라간 능글맞은 입
+        for (const sx of [-1, 1]) {
+          g.fillStyle = "#ffffff";
+          g.beginPath(); g.ellipse(sx * R * 0.37, -R * 0.08, R * 0.2, R * 0.14, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = ink;
+          g.beginPath(); g.arc(sx * R * 0.37 + R * 0.05, -R * 0.04, R * 0.075, 0, Math.PI * 2); g.fill();
+          g.lineWidth = R * 0.1;
+          g.beginPath(); g.moveTo(sx * R * 0.37 - R * 0.23, -R * 0.15); g.lineTo(sx * R * 0.37 + R * 0.23, -R * 0.15); g.stroke();
+        }
+        g.lineWidth = R * 0.11;
+        g.beginPath(); g.moveTo(-R * 0.45, R * 0.42); g.quadraticCurveTo(R * 0.1, R * 0.58, R * 0.55, R * 0.2); g.stroke();
+        g.lineWidth = R * 0.06;
+        g.beginPath(); g.moveTo(R * 0.6, R * 0.14); g.lineTo(R * 0.7, R * 0.2); g.stroke();
+      } else if (mood === "fast") {
+        // 너무 빨라서 당황: 동그란 눈, 치켜올린 눈썹, 'o' 입, 땀방울
+        for (const sx of [-1, 1]) {
+          g.fillStyle = "#ffffff"; g.lineWidth = R * 0.05;
+          g.beginPath(); g.arc(sx * R * 0.36, -R * 0.1, R * 0.23, 0, Math.PI * 2); g.fill(); g.stroke();
+          g.fillStyle = ink;
+          g.beginPath(); g.arc(sx * R * 0.36, -R * 0.1, R * 0.08, 0, Math.PI * 2); g.fill();
+          g.lineWidth = R * 0.09;
+          g.beginPath(); g.moveTo(sx * R * 0.6, -R * 0.52); g.lineTo(sx * R * 0.16, -R * 0.62); g.stroke();
+        }
+        g.fillStyle = "#7c2d12";
+        g.beginPath(); g.ellipse(0, R * 0.46, R * 0.15, R * 0.21, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#7dd3fc"; g.strokeStyle = "#0369a1"; g.lineWidth = R * 0.04;
+        g.beginPath(); g.moveTo(R * 0.78, -R * 0.62); g.quadraticCurveTo(R * 0.98, -R * 0.3, R * 0.78, -R * 0.2); g.quadraticCurveTo(R * 0.58, -R * 0.3, R * 0.78, -R * 0.62); g.fill(); g.stroke();
+      } else {
+        // 너무 느려서 축 처짐: 감긴 눈, 처진 눈썹, 물결 입, 땀방울
+        for (const sx of [-1, 1]) {
+          g.lineWidth = R * 0.11;
+          g.beginPath(); g.arc(sx * R * 0.37, -R * 0.18, R * 0.19, Math.PI * 0.1, Math.PI * 0.9); g.stroke();
+          g.lineWidth = R * 0.08;
+          g.beginPath(); g.moveTo(sx * R * 0.6, -R * 0.3); g.lineTo(sx * R * 0.16, -R * 0.46); g.stroke();
+        }
+        g.lineWidth = R * 0.1;
+        g.beginPath(); g.moveTo(-R * 0.4, R * 0.5); g.bezierCurveTo(-R * 0.2, R * 0.3, -R * 0.05, R * 0.7, R * 0.12, R * 0.48); g.bezierCurveTo(R * 0.24, R * 0.38, R * 0.32, R * 0.5, R * 0.4, R * 0.44); g.stroke();
+        g.fillStyle = "#7dd3fc"; g.strokeStyle = "#0369a1"; g.lineWidth = R * 0.04;
+        g.beginPath(); g.moveTo(-R * 0.8, -R * 0.35); g.quadraticCurveTo(-R * 0.98, -R * 0.05, -R * 0.8, R * 0.05); g.quadraticCurveTo(-R * 0.62, -R * 0.05, -R * 0.8, -R * 0.35); g.fill(); g.stroke();
+      }
+      g.restore();
+    }
+
+    // 🥚 타원형 알: 위쪽이 살짝 좁은 달걀 모양 (g: 컨텍스트, 중심 x,y, R: 기준 반지름)
+    function eggPath(g, x, y, R) {
+      const rx = R * 0.95, ry = R * 1.28;
+      g.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const px = x + rx * Math.cos(a) * (1 - 0.17 * Math.sin(a));
+        const py = y - ry * Math.sin(a) + ry * 0.02;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath();
+    }
+    function drawEggBody(g, x, y, R, side) {
+      g.save();
+      const body = g.createRadialGradient(x - R * 0.3, y - R * 0.45, R * 0.1, x, y, R * 1.35);
+      body.addColorStop(0, side.core); body.addColorStop(0.5, side.mid); body.addColorStop(1, side.outer);
+      eggPath(g, x, y, R);
+      g.fillStyle = body; g.fill();
+      g.clip();
+      // 얼룩 무늬
+      g.fillStyle = side.spot || "#65a30d";
+      g.globalAlpha = 0.85;
+      const spots = [[-0.42, -0.5, 0.2, 0.15], [0.38, -0.1, 0.24, 0.17], [-0.25, 0.42, 0.22, 0.16], [0.28, 0.72, 0.15, 0.11], [0.0, -0.95, 0.12, 0.09], [-0.62, 0.05, 0.1, 0.08]];
+      for (const sp of spots) { g.beginPath(); g.ellipse(x + sp[0] * R, y + sp[1] * R, sp[2] * R, sp[3] * R, sp[0] * 2, 0, Math.PI * 2); g.fill(); }
+      g.globalAlpha = 1;
+      // 하이라이트
+      g.fillStyle = "rgba(255,255,255,0.55)";
+      g.beginPath(); g.ellipse(x - R * 0.36, y - R * 0.62, R * 0.17, R * 0.3, -0.5, 0, Math.PI * 2); g.fill();
+      g.restore();
+      eggPath(g, x, y, R);
+      g.strokeStyle = side.outer; g.lineWidth = R * 0.1; g.stroke();
+    }
+    // 깨진 껍데기 윗선(지그재그). top=true면 윗조각, false면 아랫조각만 남김
+    function eggHalfClip(g, x, y, R, top) {
+      const yy = y - R * 0.12, n = 7, w = R * 1.6;
+      g.beginPath();
+      g.moveTo(x - w, yy);
+      for (let i = 0; i <= n; i++) g.lineTo(x - w + (w * 2 * i) / n, yy + (i % 2 ? R * 0.28 : -R * 0.12));
+      if (top) { g.lineTo(x + w, y - R * 3); g.lineTo(x - w, y - R * 3); }
+      else { g.lineTo(x + w, y + R * 3); g.lineTo(x - w, y + R * 3); }
+      g.closePath();
+    }
+
     // 행성(글로우+본체+장식)은 한 번만 그려 두고 drawImage로 재사용
     const planetSprites = {};
     function getPlanetSprite(side) {
       const outerCol = side.outer, midCol = side.mid, coreCol = side.core;
-      const key = outerCol + midCol + coreCol + (side.deco || "") + (side.face || "") + (side.frost || "");
+      const key = outerCol + midCol + coreCol + (side.deco || "") + (side.face || "") + (side.frost || "") + (side.spot || "");
       if (planetSprites[key]) return planetSprites[key];
       const S = 3;
       const L = Math.ceil(PLANET_RADIUS * 2.25 * 2) + 2;
@@ -4338,10 +4894,12 @@ window.OD_FIREBASE_CONFIG = {
       body.addColorStop(0, coreCol);
       body.addColorStop(0.45, midCol);
       body.addColorStop(1, outerCol);
-      g.fillStyle = body;
-      g.beginPath();
-      g.arc(x, y, PLANET_RADIUS, 0, Math.PI * 2);
-      g.fill();
+      if (side.deco !== "dinoegg") {
+        g.fillStyle = body;
+        g.beginPath();
+        g.arc(x, y, PLANET_RADIUS, 0, Math.PI * 2);
+        g.fill();
+      }
 
       if (side.deco && SKIN_DECO[side.deco]) SKIN_DECO[side.deco](g, x, y, PLANET_RADIUS, side);
 
@@ -4351,6 +4909,13 @@ window.OD_FIREBASE_CONFIG = {
     function drawPlanetSphere(x, y, side, face) {
       if (side.deco === "flame") { drawFlameBall(ctx, x, y, PLANET_RADIUS, performance.now() / 1000); return; }
       if (side.deco === "icecrystal") { drawIceCrystalBall(ctx, x, y, PLANET_RADIUS, performance.now() / 1000); return; }
+      if (side.deco === "teacher") {
+        const plain = side._plain || (side._plain = { outer: side.outer, mid: side.mid, core: side.core });
+        const sp = getPlanetSprite(plain);
+        ctx.drawImage(sp.c, x - sp.L / 2, y - sp.L / 2, sp.L, sp.L);
+        drawTeacherFace(ctx, x, y, PLANET_RADIUS, state.lastJudge);
+        return;
+      }
       if (side.deco === "emoji") {
         // 얼굴 없는 구체(글로우)만 스프라이트로 그리고, 현재 얼굴 이모티콘을 위에 얹음
         const plain = side._plain || (side._plain = { outer: side.outer, mid: side.mid, core: side.core });
@@ -4469,7 +5034,7 @@ window.OD_FIREBASE_CONFIG = {
     btnAutoPlay.addEventListener("click", (e) => {
       e.stopPropagation();
       btnAutoPlay.blur();
-      if (state.mode === "ranked") return;   // 랭킹전에서는 자동 연주 불가
+      if (isRankedLike()) return;   // 점수전/정확도전에서는 자동 연주 불가
       state.autoPlay = !state.autoPlay;
       if (state.autoPlay) state.autoUsed = true;   // 이번 판은 코인 지급 제외
 
@@ -4484,6 +5049,9 @@ window.OD_FIREBASE_CONFIG = {
 
     modeEndless.addEventListener("click", (e) => { e.stopPropagation(); modeEndless.blur(); setMode("endless"); });
     modeRanked.addEventListener("click", (e) => { e.stopPropagation(); modeRanked.blur(); setMode("ranked"); });
+    modeAccuracy.addEventListener("click", (e) => { e.stopPropagation(); modeAccuracy.blur(); setMode("accuracy"); });
+    document.getElementById("rankTabScore").addEventListener("click", (e) => { e.stopPropagation(); openLeaderboard("score"); });
+    document.getElementById("rankTabAcc").addEventListener("click", (e) => { e.stopPropagation(); openLeaderboard("acc"); });
     btnToMenu.addEventListener("click", (e) => { e.stopPropagation(); btnToMenu.blur(); state.phase = "start"; initRun(false); });
     document.getElementById("btnRanking").addEventListener("click", (e) => { e.stopPropagation(); openLeaderboard(); });
     document.getElementById("btnModalRanking").addEventListener("click", (e) => { e.stopPropagation(); openLeaderboard(); });
